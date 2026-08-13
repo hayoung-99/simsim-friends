@@ -11,6 +11,7 @@ async function call(channel, payload) {
 /** 크기 조절 패널이 쓸 수 있는 것 전부. */
 contextBridge.exposeInMainWorld('sizeApi', {
   getScale: () => call('size:get'),
-  setScale: (scale) => ipcRenderer.send('size:set', scale),
+  /** @param {boolean} live 슬라이더를 아직 끄는 중인가 */
+  setScale: (scale, live = false) => ipcRenderer.send('size:set', { scale, live }),
   close: () => ipcRenderer.send('size:close'),
 })
