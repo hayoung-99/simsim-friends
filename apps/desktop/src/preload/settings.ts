@@ -16,6 +16,9 @@ const api: SettingsApi = {
     ipcRenderer.on('state', (_event, state: AppState) => handler(state))
   },
 
+  /** 알림 화면을 연다 (이미 열려 있으면 앞으로 가져온다) */
+  openNotifications: () => ipcRenderer.send('window:notifications'),
+
   setPower: (level) => call<AppState>('settings:power', level),
   setLanguage: (preference) => call<AppState>('settings:language', preference),
 }
