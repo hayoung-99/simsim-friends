@@ -83,8 +83,13 @@ export function Landing({ copy }: { copy: Copy }) {
         <div className="frame">
           {/* ── 프로필 칸 ── 스크롤해도 따라온다. 받기 단추가 여기 산다 */}
           <aside className="profile">
+            {/*
+              프로필 사진 — 손 흔드는 강아지와 노란 인사 막대 셋. Blender 렌더가 아니라 **앱의 캐릭터
+              창을 그대로 찍은 것**이라(같은 카메라 · 조명 · `greet.ts` 막대), 받은 뒤 바탕화면에서
+              보게 될 모습과 같다. 다시 찍는 법은 DESIGN.md 의 그림 절.
+            */}
             <div className="avatar">
-              <img src="/assets/friend-cat.webp" alt="" width={CHAR_PX} height={CHAR_PX} decoding="async" />
+              <img src="/assets/avatar-dog-wave.webp" alt="" width={CHAR_PX} height={CHAR_PX} decoding="async" />
             </div>
             <h1>
               <span className="lead-line">{copy.hero.lead}</span>
