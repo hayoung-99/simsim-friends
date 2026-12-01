@@ -440,7 +440,7 @@ body > footer,
 .lineup-strip ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .lineup-strip li { display: flex; align-items: center; gap: 8px; font-family: var(--font-head); font-size: var(--px-s); }
 /*
- * 흰 쪽 위에 그대로 두면 흰 고양이가 바탕과 같은 색(ΔE 0)이 된다 — 초록 벽지 동그라미를 깐다.
+ * 흰 쪽 위에 그대로 두면 흰 고양이가 바탕과 거의 같은 색(ΔE 5.4)이 된다 — 초록 벽지 동그라미를 깐다.
  * 렌더 그림은 위아래 여유가 커서(키의 1.7배 틀) 그대로 줄이면 캐릭터가 동그라미의 절반도 안
  * 찬다. 그림을 1.6배로 키워 몸이 동그라미 한가운데 오게 맞춘다.
  */
