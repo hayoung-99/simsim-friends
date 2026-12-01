@@ -41,18 +41,49 @@ sc.render.resolution_y = size
 sc.render.image_settings.file_format = 'PNG'
 sc.render.image_settings.color_mode = 'RGBA'
 sc.view_settings.view_transform = 'Standard'
+# 조명은 앱의 캐릭터 창(`apps/desktop/src/renderer/pet/scene.ts` 의 `addLighting`)을 그대로 옮긴다.
+# 랜딩 그림이 받은 뒤 바탕화면에서 보게 될 색과 같아야 하기 때문이다 — 예전에는 따로 맞춘 밝은
+# 조명이라 앱보다 한 톤 밝게 나왔다. 앱이 톤 매핑 없이 sRGB 로 내보내므로 보기 변환은 Standard 다.
+# three.js 의 방향광 세기는 Blender 태양광 세기와 단위가 같아(둘 다 확산 = 색 × 세기 × cos / π) 그대로
+# 쓴다. 반구광은 하늘로 옮긴다 — three.js 는 법선 쪽 색을 섞어 쓰고, 하늘은 반구를 적분하므로
+# 위아래 차이를 3/2 배로 늘려야 같은 값이 나온다. 앱의 캐릭터는 그림자를 받지 않으므로 그림자도 끈다.
+def lin(h):
+    c = [((h >> s_) & 255) / 255 for s_ in (16, 8, 0)]
+    return [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
 w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
-bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND')
-bg.inputs[0].default_value = (1, 0.97, 0.93, 1); bg.inputs[1].default_value = 0.9
+nt = w.node_tree
+for n in list(nt.nodes):
+    if n.type != 'OUTPUT_WORLD': nt.nodes.remove(n)
+HEMI, SKY, GROUND = 1.15, lin(0xffffff), lin(0xcbb9a4)
+mid = [HEMI * (a + b) / (2 * math.pi) for a, b in zip(SKY, GROUND)]
+tilt = [1.5 * HEMI * (a - b) / (2 * math.pi) for a, b in zip(SKY, GROUND)]
+tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ')
+z3 = nt.nodes.new('ShaderNodeCombineXYZ'); ma = nt.nodes.new('ShaderNodeVectorMath'); ma.operation = 'MULTIPLY_ADD'
+bg = nt.nodes.new('ShaderNodeBackground'); out_ = next(n for n in nt.nodes if n.type == 'OUTPUT_WORLD')
+nt.links.new(tc.outputs['Generated'], sep.inputs[0])
+for i in range(3): nt.links.new(sep.outputs[2], z3.inputs[i])
+nt.links.new(z3.outputs[0], ma.inputs[0]); ma.inputs[1].default_value = tilt; ma.inputs[2].default_value = mid
+nt.links.new(ma.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = 1
+# three.js 의 반구광은 확산광만 준다 — 하늘이 광택에 비치면 앱에 없는 잿빛이 한 겹 덮인다
+lp = nt.nodes.new('ShaderNodeLightPath'); mix = nt.nodes.new('ShaderNodeMixShader')
+nt.links.new(lp.outputs['Is Glossy Ray'], mix.inputs[0]); nt.links.new(bg.outputs[0], mix.inputs[1])
+nt.links.new(mix.outputs[0], out_.inputs[0])
 
-def light(nm, kind, energy, loc, rot, sz=3):
-    d = bpy.data.lights.new(nm, kind); d.energy = energy
-    if kind == 'AREA': d.size = sz
-    o = bpy.data.objects.new(nm, d); sc.collection.objects.link(o)
-    o.location = loc; o.rotation_euler = [math.radians(a) for a in rot]
-light('key', 'AREA', 900, (-3, -4, 5), (40, 0, -35), 4)
-light('fill', 'AREA', 300, (4, -3, 2), (70, 0, 50), 5)
-light('rim', 'AREA', 500, (0, 4, 4), (-50, 0, 180), 3)
+# [three.js 위치(카메라 기준 — 앱 카메라는 거의 정면이다), 색, 세기]. 카메라를 따라 돌려 어느 시점에서
+# 찍어도 앱 창에서처럼 왼쪽 위 앞에서 빛이 든다.
+SUNS = {'key': ((2.6, 5.4, 4.2), 0xfff4e2, 2.1), 'fill': ((-3.4, 2.2, -2.6), 0xcfe2ff, 0.55),
+        'rim': ((0, 1.4, -4.5), 0xffffff, 0.45)}
+suns = {}
+for nm, (_, hexc, power) in SUNS.items():
+    d = bpy.data.lights.new(nm, 'SUN'); d.energy = power; d.color = lin(hexc); d.use_shadow = False
+    o = bpy.data.objects.new(nm, d); sc.collection.objects.link(o); suns[nm] = o
+
+def aim_lights():
+    m = cam.matrix_world.to_3x3()
+    right, up, back = m.col[0], m.col[1], m.col[2]
+    for nm, ((x, y, z), _, _) in SUNS.items():
+        to_light = (right * x + up * y + back * z).normalized()
+        suns[nm].rotation_euler = to_light.to_track_quat('Z', 'Y').to_euler()
 
 cd = bpy.data.cameras.new('cam'); cd.type = 'ORTHO'
 cam = bpy.data.objects.new('cam', cd); sc.collection.objects.link(cam); sc.camera = cam
@@ -101,6 +132,7 @@ def place(view, floor=0.10):
         cd.shift_x += (p.x - 0.5)
         cd.shift_y += (p.y - floor)
         bpy.context.view_layer.update()
+    aim_lights()
 
 for job in jobs:
     parts = job.split(':')
