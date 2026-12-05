@@ -12,15 +12,51 @@ Blender 원본(`<동물>_2.blend`)은 저장소에 없다. 손에 있는 사람�
 작업은 쉼표로 잇는다.
     still:<클립>:<프레임>:<시점>:<이름>[:바닥 비율]   한 장
     seq:<클립>:<시점>:<이름>                          클립 전체를 프레임마다
+    grade:<png 파일>                                  이미 뜬 그림에 색 보정만 다시 건다
 시점은 front(정면) · iso(미니룸) · side · y<요>p<피치>(예: y30p40 — 엎드려 자는 모습).
+
+찍은 그림마다 마지막에 색 보정(`GRADE`)을 건다. 값은 사람이 색감 편집기에서 눈으로 맞춘 것이다.
 
 seq 로 뽑은 프레임은 스프라이트 시트로 묶어 쓴다(춤 5×5 · 콕 6×6, 칸 360px). 프레임을 한 장에
 묶는 이유는 `apps/web/components/MiniroomDemo.tsx` 맨 위 주석에 있다.
 """
 
 import bpy, math, sys, os
+import numpy as np
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
+
+# 색감 편집기(2026-12, 사람이 눈으로 맞춘 값)와 같은 보정. 앱 조명으로 렌더하면 앱과 같은 색이
+# 나오지만, 랜딩의 파스텔 판 위에서는 가라앉아 보여서 한 겹 띄운다. 계산 순서가 결과를 바꾸므로
+# 편집기와 같은 순서를 지킨다 — 밝기(선형 2^스톱) → 색온도(선형 R·B) → 중간 톤(v^(1/감마)) →
+# 대비(0.5 축) → 채도(sRGB 휘도 축). 앞의 넷은 채널마다 따로라 256칸 표로 만든다.
+GRADE = {'exposure': 0.31, 'warmth': -0.47, 'gamma': 1.41, 'contrast': 1.15, 'saturation': 1.26}
+
+def grade_luts(g):
+    v = np.arange(256, dtype=np.float64) / 255
+    lin = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+    def one(w):
+        x = np.clip(lin * 2 ** g['exposure'] * w, 0, 1)
+        x = np.where(x <= 0.0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - 0.055)
+        x = x ** (1 / g['gamma'])
+        return np.clip((x - 0.5) * g['contrast'] + 0.5, 0, 1).astype(np.float32)
+    return [one(1 + 0.12 * g['warmth']), one(1.0), one(1 - 0.12 * g['warmth'])]
+
+def grade(path, g=GRADE):
+    # Blender 가 PNG 를 바이트 그대로(÷255) 읽고 쓰는 것을 확인했다 — 색 관리를 끄고 다룬다
+    img = bpy.data.images.load(path, check_existing=False)
+    img.colorspace_settings.name = 'Non-Color'
+    px = np.empty(len(img.pixels), dtype=np.float32); img.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    idx = np.rint(px[:, :3] * 255).astype(np.int32)
+    lr, lg, lb = grade_luts(g)
+    rgb = np.stack([lr[idx[:, 0]], lg[idx[:, 1]], lb[idx[:, 2]]], axis=1)
+    y = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    rgb = np.clip(y[:, None] + (rgb - y[:, None]) * g['saturation'], 0, 1)
+    px[:, :3] = np.floor(rgb * 255 + 0.5) / 255
+    img.pixels.foreach_set(px.ravel())
+    img.filepath_raw = path; img.file_format = 'PNG'; img.save()
+    bpy.data.images.remove(img)
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 out, jobs = argv[0], argv[1].split(',')
@@ -142,6 +178,7 @@ for job in jobs:
         place(view, float(parts[5]) if len(parts) > 5 else 0.10); use(clip, int(frame))
         sc.render.filepath = os.path.join(out, f'{name}_{tag}.png')
         bpy.ops.render.render(write_still=True)
+        grade(sc.render.filepath)
     elif kind == 'seq':
         _, clip, view, tag = parts
         place(view)
@@ -152,4 +189,7 @@ for job in jobs:
             use(clip, f)
             sc.render.filepath = os.path.join(out, f'{name}_{tag}', f'{f - f0:03d}.png')
             bpy.ops.render.render(write_still=True)
+            grade(sc.render.filepath)
         print(f'SEQ {name} {clip} {f0}-{f1} fps={sc.render.fps}')
+    elif kind == 'grade':
+        grade(job.split(':', 1)[1])
