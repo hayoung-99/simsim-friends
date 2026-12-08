@@ -36,9 +36,10 @@ export default defineConfig({
         size: renderer('size', 'index.html'),
 
         // 배포본에는 들어가지 않지만(package.json 의 build.files 참고) 개발용 명령이
-        // 이 산출물을 연다 — app-icon · demo-video.
+        // 이 산출물을 연다 — app-icon · demo-video · thumbnails.
         icon: renderer('icon', 'index.html'),
         demoVideo: renderer('demo-video', 'index.html'),
+        thumbnailStudio: renderer('thumbnail-studio', 'index.html'),
       },
     },
   },

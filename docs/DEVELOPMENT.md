@@ -161,14 +161,15 @@ apps/
     │   │   ├── ui.ts           여러 창이 되풀이해 쓰는 유틸리티 묶음
     │   │   ├── pet/            Three.js 캐릭터 창. glb 를 띄우는 `mascot.ts` · 연출 · 렌더 루프 (React 는 껍데기만)
     │   │   ├── public/mascots/ 3D 캐릭터 glb 다섯 개. 빌드하면 `dist-renderer/mascots/` 로 복사된다
-    │   │   ├── team/           방 목록 창(TeamList) + 방 상세 창(TeamDetail)
+    │   │   ├── team/           방 목록 창(TeamList) + 방 상세 창(TeamDetail). `thumbnails/` 는 구워 둔 캐릭터 그림
     │   │   ├── settings/       절전 강도·언어를 고르는 창
     │   │   ├── size/           캐릭터 크기 조절 패널
     │   │   ├── icon/           앱 아이콘을 그리는 화면 (배포본에는 안 들어간다)
+    │   │   ├── thumbnail-studio/ 팀 창 썸네일을 굽는 화면 (배포본에는 안 들어간다)
     │   │   └── demo-video/     랜딩 히어로 영상을 찍는 화면 (배포본에는 안 들어간다, 예전 캐릭터)
     │   └── services/      net.ts 인터페이스 · supabase-net · 테스트용 fake-net
     ├── test/          단위 테스트 (Electron 없이 돈다)
-    ├── scripts/       앱에 딸린 도구 (아이콘 · 접속 정보 굽기 · e2e 점검)
+    ├── scripts/       앱에 딸린 도구 (아이콘 · 썸네일 · 접속 정보 굽기 · e2e 점검)
     ├── assets/        트레이 아이콘
     ├── build/         앱 아이콘 산출물 (icns · ico · png)
     └── dist-main/ · dist-renderer/ · dist-preload/   빌드 산출물. 실제로 도는 것은 이쪽이다
@@ -243,8 +244,8 @@ supabase/           schema.sql — 테이블과 RPC
 
 ## 캐릭터는 3D 모델(glb)입니다
 
-캐릭터 창과 팀 창의 썸네일은 `apps/desktop/src/renderer/public/mascots/<동물>.glb` 를
-불러 그립니다. **동작과 표정은 Blender 에서 만들어 glb 에 담고, 앱은 신호마다 어느 동작을
+캐릭터 창은 `apps/desktop/src/renderer/public/mascots/<동물>.glb` 를 불러 그립니다. 팀 창의
+썸네일은 같은 glb 로 **미리 구워 커밋한 그림**입니다(아래 "썸네일은 구워 둡니다"). **동작과 표정은 Blender 에서 만들어 glb 에 담고, 앱은 신호마다 어느 동작을
 틀지만 고릅니다** (`pet/mascot.ts`). 왜 그렇게 정했는지는 [PRODUCT.md](PRODUCT.md) "캐릭터는
 Blender 에서 만든다" 에 있습니다.
 
@@ -278,11 +279,22 @@ glb 안에 눈웃음(`*_smile_eyes`) · `> <`(`*_squint_eyes`) · 감은 눈(`*_
 덮개가 평평하게 얹히게 합니다.
 
 **그래서 쉬는 자세(바인드 포즈)로 그리면 표정 부품이 얼굴에 드러납니다.** 썸네일처럼
-멈춘 그림을 그릴 때는 `idle` 첫 프레임으로 세웁니다 (`team/thumbnails.ts`).
+멈춘 그림을 그릴 때는 `idle` 첫 프레임으로 세웁니다 (`thumbnail-studio/studio.ts`).
+
+### 썸네일은 구워 둡니다
+
+팀 창(팀 목록 · 멤버 목록 · 캐릭터 고르기)의 캐릭터 그림은 `npm run thumbnails` 가 glb 로
+떠서 `src/renderer/team/thumbnails/<동물>.webp` 에 쓴 것을 커밋해 둔 것입니다. 앱은 이 다섯
+장을 번들에 data URL 로 담아 **창이 처음 그려질 때부터** 보여 줍니다 (`team/thumbnails.ts`).
+예전에는 창을 열 때마다 glb 다섯 개(약 15MB)를 받아 WebGL 로 그렸는데, 그동안 칸이 비어
+alt 글자가 보였습니다. 그리는 결과는 늘 같으므로 앱 아이콘처럼 개발할 때 한 번 굽습니다.
+
+`thumbnails/sources.json` 에 그릴 때 쓴 glb 의 sha256 이 있어서, **glb 를 고치고 다시 굽지
+않으면 `test/thumbnails.test.ts` 가 실패합니다.**
 
 ### glb 를 바꾸는 법
 
-원본 `.blend` 는 저장소 밖에 있습니다. Blender 에서 고친 뒤 이 설정으로 내보내 `public/mascots/` 에 덮어씁니다.
+원본 `.blend` 는 저장소 밖에 있습니다. Blender 에서 고친 뒤 이 설정으로 내보내 `public/mascots/` 에 덮어씁니다. 그다음 **`npm run thumbnails` 로 팀 창 썸네일을 다시 굽습니다.**
 
 - glTF Binary(.glb) · Animation **Actions** 모드 · **Force Sampling** 켜기
 - 정점 색 **`Col` 이름으로** 내보내기 — 표정 덮개의 털색이 정점 색이라, 빠지면 덮개가 흰색으로 나옵니다
