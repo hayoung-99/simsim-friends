@@ -20,6 +20,7 @@ import type { Translate } from '@simsim-friends/shared/i18n'
 import { POWER_LEVELS, resolvePower } from '@simsim-friends/shared/power'
 import type { AppState } from '@simsim-friends/shared/state'
 import * as ui from '../ui'
+import { appTitle } from '../app-title'
 import { PawIcon } from '../icons'
 import { NotificationButton } from '../NotificationButton'
 import { OfflineScreen } from '../OfflineScreen'
@@ -162,7 +163,7 @@ export function Settings() {
     <>
       <header className={ui.titlebar}>
         <PawIcon className="mr-[4px]" />
-        <span>{t('app.name')}</span>
+        <span>{appTitle(t('app.name'))}</span>
         <NotificationButton
           state={state}
           t={t}

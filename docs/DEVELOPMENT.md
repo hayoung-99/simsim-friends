@@ -23,10 +23,35 @@ npm ci
 
 방 정보 저장과 실시간 전달에 Supabase 무료 플랜을 씁니다.
 [SUPABASE_SETUP.md](SUPABASE_SETUP.md) 를 따라 프로젝트를 만들고 키를 넣어 주세요.
-접속 정보 파일은 `env.sample` 을 복사해 만들고 `SUPABASE_URL` · `SUPABASE_ANON_KEY`
-를 채웁니다.
+
+**개발할 때는 운영과 다른 Supabase 프로젝트를 씁니다** (아래 "운영 앱과 개발 앱").
+`npm start` 가 읽는 것은 저장소 루트의 `.env.development` 이고, `env.sample` 을 복사해
+`SUPABASE_URL` · `SUPABASE_ANON_KEY` 에 **개발용 프로젝트의 값**을 채웁니다.
 
 키가 없어도 앱은 실행됩니다. 방 창이 무엇을 해야 하는지 안내해 줘요.
+
+### 운영 앱과 개발 앱
+
+**패키징된 앱은 운영, `npm start` 로 띄운 앱은 개발입니다** (`apps/desktop/src/main/env.ts`).
+둘은 데이터 폴더도 서버도 따로라 **동시에 켤 수 있고** 서로의 방 · 세션을 건드리지 않습니다.
+
+| | 운영 앱 (패키징된 앱) | 개발 앱 (`npm start`) |
+|---|---|---|
+| 데이터 폴더 (맥) | `~/Library/Application Support/simsim-friends` | `…/simsim-friends-dev` (프로필이면 `-dev-second`) |
+| Supabase | 구운 값 — 릴리스 CI 의 시크릿, 로컬 `npm run dist` 는 `.env` | `.env.development` **만** |
+| 메뉴바 | 아이콘만 | 아이콘만 (툴팁 `SimSim Friends (dev)`) |
+| 창 머리글 (팀 · 팀 상세 · 설정 · 알림) | `SimSim Friends` | `SimSim Friends (DEV)` — 창 주소의 `?channel=development` 로 알린다 (`renderer/app-title.ts`) |
+| 옛 이름 폴더(`buddling` · `tap-tap`)에서 옮겨 오기 | 함 | 안 함 |
+
+**개발 앱은 `.env` 도 구운 `config.generated.json` 도 읽지 않습니다.** 개발 파일이 없으면
+운영 서버로 넘어가지 않고 "설정이 필요해요" 화면에서 멈춥니다. 예전에는 개발 앱이 운영
+앱과 같은 폴더와 서버를 써서, 개발 중에 방을 나가거나 캐릭터를 바꾸면 운영 앱의 내 계정이
+그대로 바뀌었습니다.
+
+**로컬에서 `npm run dist` 로 만든 앱은 운영입니다.** 패키징되므로 운영 데이터 폴더와 `.env` 의
+운영 값을 씁니다. 그래서 설치된 운영 앱과 동시에 켤 수 없습니다 (2026-12 에 그렇게 정했습니다).
+
+**스키마를 바꿀 때는 개발 프로젝트에 먼저 돌리고, 확인한 뒤 운영에 돌립니다.**
 
 ### 2. 실행
 
@@ -52,7 +77,7 @@ npm run dev           # 화면을 고칠 때마다 다시 빌드한다 (창은 �
 npm test              # 단위 테스트 (vitest) — Supabase 없이 돈다
 npm run typecheck     # 타입 검사
 npm run lint          # 린트 (oxlint)
-npm run check         # 실제 Supabase 연결 점검 (접속 정보 필요)
+npm run check         # 실제 Supabase 연결 점검 (개발용 프로젝트, .env.development 필요)
 npm run app-icon      # 앱 · 메뉴바 아이콘(icns·ico·Assets.car·tray PNG·파비콘) 다시 생성 — Xcode 26 필요
 npm run site          # 랜딩페이지를 Vercel 과 같은 규칙으로 로컬에서 띄운다
 npm run site:open     # 띄우고 브라우저까지 연다
@@ -66,7 +91,8 @@ CI(`.github/workflows/ci.yml`)가 미는 것마다 돌리는 것은 `npm test` �
 
 `npm run check` 는 기기 두 대인 척하며 방 만들기 → 초대코드 참여 → 콕 찌르기 →
 접속 상태 → 방 나가기까지 진짜 RPC·Realtime 을 거쳐 확인하고, 만든 데이터는 지웁니다.
-Supabase 설정을 바꿨거나 스키마를 다시 실행한 뒤에 돌려보면 좋습니다.
+Supabase 설정을 바꿨거나 스키마를 다시 실행한 뒤에 돌려보면 좋습니다. **개발용 프로젝트를
+상대로 돕니다** — `.env.development` 를 읽고 운영 값이 든 `.env` 는 읽지 않습니다.
 
 ### 혼자서 두 명인 척 테스트하기
 
@@ -87,7 +113,8 @@ npm run start:second   # B
 (로그인 세션·방 소속·캐릭터·창 위치가 각각 따로 저장됩니다).
 
 두 번째 인스턴스의 캐릭터는 첫 번째 왼쪽에 떨어져 뜨고, 메뉴바 아이콘에 마우스를 올리면
-`SimSim Friends (second)` 로 표시되어 구분됩니다.
+`SimSim Friends (dev · second)` 로 표시되어 구분됩니다. 데이터 폴더는 각각
+`simsim-friends-dev` · `simsim-friends-dev-second` 입니다.
 
 **해볼 순서**
 
@@ -100,7 +127,7 @@ npm run start:second   # B
 
 `npm run start:both` 은 터미널에서 `Ctrl+C` 한 번이면 둘 다 함께 종료됩니다.
 
-> 두 인스턴스가 같은 Supabase 프로젝트를 보므로 접속 정보 파일은 하나만 있으면 됩니다.
+> 두 인스턴스가 같은 개발용 Supabase 프로젝트를 보므로 `.env.development` 하나만 있으면 됩니다.
 
 ### Supabase 없이 화면만 둘러보기
 
@@ -154,7 +181,8 @@ apps/
     │   │   ├── update-schedule.ts  언제 확인할지 (아침에 하루 한 번)
     │   │   ├── auto-update.ts  받아서 설치까지 (Windows)
     │   │   ├── update-check.ts 나왔다고 알리기만 (그 밖 · 내려받기 실패 시)
-    │   │   └── config.ts       Supabase 접속 정보 (개발용 파일 / 빌드에 구운 값)
+    │   │   ├── env.ts          운영 앱 · 개발 앱 가르기 (데이터 폴더 · 접속 정보 파일 · 메뉴바 툴팁)
+    │   │   └── config.ts       Supabase 접속 정보 (개발 앱은 `.env.development` / 운영 앱은 구운 값)
     │   ├── preload/       렌더러에 노출할 좁은 API (CommonJS 로 빌드된다)
     │   ├── renderer/      React + 타입스크립트 + Tailwind
     │   │   ├── theme.css       색·모서리 토큰과 Tailwind 바탕

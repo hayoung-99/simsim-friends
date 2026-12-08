@@ -10,7 +10,8 @@
  */
 
 import path from 'node:path'
-import { BrowserWindow, screen } from 'electron'
+import { app, BrowserWindow, screen } from 'electron'
+import { channelOf } from './env'
 import store from './store'
 import { t } from './i18n'
 import { clampScale, petSizeFor, nextPetBounds, sizePanelPosition, PET_BASE_SIZE } from './pet-size'
@@ -28,6 +29,13 @@ const ROOT = path.join(__dirname, '..', '..')
  * 한 곳만 고치고 나머지를 빠뜨리기 쉬웠기 때문이다.
  */
 const rendererPage = (...parts: string[]) => path.join(ROOT, 'dist-renderer', ...parts)
+
+/**
+ * 머리글을 그리는 창에 운영 앱인지 개발 앱인지 알려 준다. 개발 앱이면 화면이 이름 뒤에
+ * `(DEV)` 를 붙인다 (`renderer/app-title.ts`). 운영 앱의 주소는 예전 그대로 둔다.
+ */
+const pageQuery = () =>
+  channelOf(app.isPackaged) === 'development' ? { query: { channel: 'development' } } : undefined
 const preloadScript = (name: string) => path.join(ROOT, 'dist-preload', `${name}.cjs`)
 
 const SIZE_PANEL = { width: 244, height: 56 }
@@ -184,7 +192,7 @@ function createSettingsWindow() {
     },
   })
 
-  void window.loadFile(rendererPage('settings', 'index.html'))
+  void window.loadFile(rendererPage('settings', 'index.html'), pageQuery())
   window.once('ready-to-show', () => window.show())
   return window
 }
@@ -207,7 +215,7 @@ function createNotificationsWindow() {
     },
   })
 
-  void window.loadFile(rendererPage('notifications', 'index.html'))
+  void window.loadFile(rendererPage('notifications', 'index.html'), pageQuery())
   window.once('ready-to-show', () => window.show())
   return window
 }
@@ -230,7 +238,7 @@ function createTeamWindow() {
     },
   })
 
-  void window.loadFile(rendererPage('team', 'index.html'))
+  void window.loadFile(rendererPage('team', 'index.html'), pageQuery())
   window.once('ready-to-show', () => window.show())
   return window
 }
@@ -260,7 +268,7 @@ function createTeamDetailWindow(teamId: string, index = 0) {
 
   const [x, y] = window.getPosition()
   window.setPosition(x + offset, y + offset)
-  void window.loadFile(rendererPage('team', 'detail.html'))
+  void window.loadFile(rendererPage('team', 'detail.html'), pageQuery())
   window.once('ready-to-show', () => window.show())
   return window
 }

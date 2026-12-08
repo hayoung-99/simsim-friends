@@ -18,6 +18,7 @@ import type { AppState, Membership } from '@simsim-friends/shared/state'
 import { characterThumbnail } from './thumbnails'
 import { useAppState, useRunner } from './hooks'
 import * as ui from '../ui'
+import { appTitle } from '../app-title'
 import { GearIcon, KeyIcon, PawIcon, PeopleIcon } from '../icons'
 import { NotificationButton } from '../NotificationButton'
 import { OfflineScreen } from '../OfflineScreen'
@@ -262,7 +263,9 @@ export function TeamList() {
           </li>
           <li>
             {t('setup.step3a')}
-            <code className={ui.code}>.env</code>
+            {/* 이 화면은 접속 정보가 없는 앱, 곧 `npm start` 개발 앱에서만 본다 — 릴리스본은
+                값을 굽고, 값이 없으면 `npm run dist` 가 멈춘다. 개발 앱은 `.env` 를 읽지 않는다 */}
+            <code className={ui.code}>.env.development</code>
             {t('setup.step3b')}
           </li>
           <li>{t('setup.step4')}</li>
@@ -350,7 +353,7 @@ export function TeamList() {
     <>
       <header className={ui.titlebar}>
         <PawIcon className="mr-[4px]" />
-        <span>{t('app.name')}</span>
+        <span>{appTitle(t('app.name'))}</span>
         <NotificationButton state={state} t={t} onOpen={() => window.teamApi.openNotifications()} />
       </header>
       <main className={ui.main}>

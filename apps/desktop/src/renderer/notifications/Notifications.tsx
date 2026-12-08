@@ -19,6 +19,7 @@ import type { AppState, NotificationEntry } from '@simsim-friends/shared/state'
 import { ago } from './ago'
 import { useMinuteTick } from '../use-minute-tick'
 import * as ui from '../ui'
+import { appTitle } from '../app-title'
 import { PawIcon } from '../icons'
 
 /** 종류별로 다른 문구를 고른다. 문구 아래 작은 글씨로 "얼마나 지났는지"를 함께 적는다. */
@@ -91,7 +92,7 @@ export function Notifications() {
     <>
       <header className={ui.titlebar}>
         <PawIcon className="mr-[4px]" />
-        <span>{t('app.name')}</span>
+        <span>{appTitle(t('app.name'))}</span>
       </header>
       <main className={ui.main}>
         <h1 className={ui.h1}>{t('notifications.title')}</h1>

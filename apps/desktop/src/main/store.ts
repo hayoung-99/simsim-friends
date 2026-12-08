@@ -23,6 +23,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
+import { channelOf } from './env'
 import { legacyStorePaths } from './legacy-store'
 import { writeJsonAtomically } from './write-json'
 import type { Member, PetSettings, Team } from '@simsim-friends/shared/state'
@@ -134,7 +135,11 @@ function load() {
    * 세션을 잃고 방과 남남이 된다 (`legacy-store.ts` 참고). 읽어 왔으면 그 자리에서
    * 새 파일로 옮겨 적고, 그다음부터는 새 파일만 본다.
    */
-  const legacy = legacyStorePaths(app.getPath('appData'), process.env.SIMSIM_PROFILE)
+  const legacy = legacyStorePaths(
+    app.getPath('appData'),
+    process.env.SIMSIM_PROFILE,
+    channelOf(app.isPackaged),
+  )
 
   for (const candidate of [filePath, ...legacy]) {
     try {

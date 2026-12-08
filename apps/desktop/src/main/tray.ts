@@ -11,7 +11,8 @@
  */
 
 import path from 'node:path'
-import { Tray, Menu, nativeImage, nativeTheme } from 'electron'
+import { app as electronApp, Tray, Menu, nativeImage, nativeTheme } from 'electron'
+import { channelOf, trayTooltip } from './env'
 import { t } from './i18n'
 import { allToggle } from './pet-hiding'
 import { chooseTrayIcon } from './tray-icon'
@@ -69,10 +70,11 @@ function createTray(app: TrayHost): TrayHandle {
       if (!tray.isDestroyed()) tray.setImage(trayImage())
     })
   }
-  // 테스트용 두 번째 인스턴스는 트레이 아이콘이 하나 더 생기므로 이름을 붙여 구분한다
-  tray.setToolTip(
-    process.env.SIMSIM_PROFILE ? `${t('app.name')} (${process.env.SIMSIM_PROFILE})` : t('app.name'),
-  )
+  // 개발 앱과 테스트용 두 번째 인스턴스는 트레이 아이콘이 하나 더 생기므로 이름을 붙여
+  // 구분한다. 메뉴바 아이콘 옆에 글자(`setTitle`)는 붙이지 않는다 — 메뉴바를 차지할 만큼
+  // 자주 볼 표시가 아니라는 판단이고, 개발 앱이라는 것은 창 머리글의 `(DEV)` 가 알린다.
+  const channel = channelOf(electronApp.isPackaged)
+  tray.setToolTip(trayTooltip(t('app.name'), channel, process.env.SIMSIM_PROFILE))
 
   /** 오른쪽 클릭 때 띄울 메뉴. 팀 목록이나 언어가 바뀌면 `refresh()` 가 새로 짓는다. */
   let menu: Menu | null = null

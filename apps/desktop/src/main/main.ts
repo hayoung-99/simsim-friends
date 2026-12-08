@@ -7,11 +7,15 @@
  * 두 번째 인스턴스를 띄워 혼자서 테스트하려면:
  *   SIMSIM_PROFILE=second npm start
  * userData 경로가 갈라지므로 다른 기기처럼 취급된다.
+ *
+ * `npm start` 로 띄운 앱은 **개발 앱**이다 — 설치한 운영 앱과 데이터 폴더도 서버도 따로다
+ * (`env.ts`). 그래서 운영 앱을 켜 둔 채로 함께 띄울 수 있다.
  */
 
 import { app as electronApp, BrowserWindow, dialog, powerMonitor } from 'electron'
 
 import { loadConfig } from './config'
+import { appName, channelOf, userDataPath } from './env'
 import { setLanguage, resolveLanguage } from './i18n'
 import store from './store'
 import {
@@ -41,18 +45,19 @@ import type { Updates } from './updates'
 // 통째로 옮겨가고, 그 안의 세션(=신원)을 잃는다. 맥·윈도우는 대소문자를 구별하지 않아
 // 표가 안 나지만 **리눅스는 구별한다** (AppImage 를 실제로 낸다).
 //
-// 그래서 이름을 바꾸기 **전에** 지금 폴더를 그대로 못 박아 둔다. 프로필을 나누면 같은
-// 컴퓨터에서 여러 인스턴스를 띄울 수 있다.
-const userDataDir = electronApp.getPath('userData')
+// 그래서 이름을 바꾸기 **전에** 지금 폴더를 그대로 못 박아 둔다. 개발 앱은 `-dev` 가
+// 붙은 폴더를 쓰고, 프로필을 나누면 같은 컴퓨터에서 여러 인스턴스를 띄울 수 있다.
+// 단일 실행 잠금도 이 폴더에 걸리므로, 폴더가 다르면 운영 앱과 개발 앱이 함께 뜬다.
+const channel = channelOf(electronApp.isPackaged)
 electronApp.setPath(
   'userData',
-  process.env.SIMSIM_PROFILE ? `${userDataDir}-${process.env.SIMSIM_PROFILE}` : userDataDir,
+  userDataPath(electronApp.getPath('userData'), channel, process.env.SIMSIM_PROFILE),
 )
 
 // 메뉴 막대와 About 창에 보이는 이름. package.json 의 `name` 이 소문자라 그대로 두면
 // "Quit simsim-friends" 가 된다. `build.productName` 은 electron-builder 만 보는 값이라
 // Electron 의 `app.getName()` 에는 닿지 않는다. **위에서 폴더를 못 박은 뒤라야 한다.**
-electronApp.setName('SimSim Friends')
+electronApp.setName(appName(channel))
 
 /**
  * 이 프로세스가 처음 뜬 인스턴스인가.
@@ -465,7 +470,7 @@ function start() {
     // 캐릭터가 바탕화면 위젯처럼 느껴지도록 Dock 아이콘은 숨긴다 (트레이로 접근)
     electronApp.dock?.hide()
 
-    app.session = createSession(loadConfig())
+    app.session = createSession(loadConfig(channel))
 
     // 처음 실행이면 운영체제 언어를 보고 한 번 정한다
     app.applyLanguage()

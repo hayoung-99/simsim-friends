@@ -13,10 +13,12 @@
 const path = require('node:path')
 const crypto = require('node:crypto')
 
+// **개발용 Supabase 프로젝트를 본다** (`.env.development`, `src/main/env.ts`). 실제로 방을
+// 만들고 지우는 점검이라 운영 데이터에 닿으면 안 된다. 그래서 운영 값이 든 `.env` 는 읽지 않는다.
 // 가까운 곳부터 읽는다 — 앱 폴더에 따로 둔 것이 있으면 그것이 이기고,
 // 없으면 저장소 루트 것을 쓴다 (설정 파일은 루트에 하나만 두는 것이 관례다).
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') })
-require('dotenv').config({ path: path.join(__dirname, '..', '..', '..', '.env') })
+require('dotenv').config({ path: path.join(__dirname, '..', '.env.development') })
+require('dotenv').config({ path: path.join(__dirname, '..', '..', '..', '.env.development') })
 
 // 소스가 아니라 빌드 산출물을 읽는다 (`src/services` 는 이제 타입스크립트다).
 // 먼저 `npm run build` 가 돌아야 한다 — package.json 의 이 명령들이 그렇게 되어 있다.
@@ -73,7 +75,9 @@ async function step(label, run) {
 
 async function main() {
   if (!URL || !KEY) {
-    console.error('SUPABASE_URL / SUPABASE_ANON_KEY 가 없습니다. docs/SUPABASE_SETUP.md 참고.')
+    console.error(
+      'SUPABASE_URL / SUPABASE_ANON_KEY 가 없습니다. 개발용 프로젝트의 값을 .env.development 에 넣으세요 (docs/SUPABASE_SETUP.md 참고).',
+    )
     process.exit(1)
   }
   console.log(`Supabase: ${URL}\n`)

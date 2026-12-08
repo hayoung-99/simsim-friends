@@ -60,30 +60,86 @@ Supabase 대시보드가 개편되면서 예전의 **Settings → API** 한 페�
 > `service_role` (또는 `secret`) 키는 **절대** 쓰지 마세요. RLS를 통째로 무시하는 키라서 앱에 넣으면 안 됩니다.
 > 이 앱은 `anon` 키만 사용하며, 그것으로 충분합니다.
 
-## 4. `.env` 파일 만들기
+## 4. 접속 정보 파일 만들기
+
+**운영과 개발은 Supabase 프로젝트를 따로 씁니다.** 1~3단계를 두 번 해서 프로젝트를 둘
+만들고(예: `simsim-friends` · `simsim-friends-dev`), 값을 각자의 파일에 넣습니다.
+
+| 파일 (저장소 루트) | 무엇 | 누가 읽나 |
+|---|---|---|
+| `.env.development` | 개발용 프로젝트 | `npm start` 로 띄운 개발 앱 · `npm run check` · `npm run check:expiry` |
+| `.env` | 운영 프로젝트 | 로컬에서 `npm run dist` 로 구울 때만 |
+
+릴리스 CI 는 이 파일들이 아니라 GitHub 시크릿(`SUPABASE_URL` · `SUPABASE_ANON_KEY`)으로
+**운영 값**을 굽습니다. 왜 이렇게 나누는지는 [DEVELOPMENT.md](DEVELOPMENT.md) 의 "운영 앱과
+개발 앱" 을 보세요.
 
 프로젝트 루트에서:
 
 ```bash
-cp env.sample .env
+cp env.sample .env.development   # 개발용 프로젝트 값
+cp env.sample .env               # 운영 값 — 로컬에서 설치 파일을 만들 때만 필요하다
 ```
 
-`.env` 를 열어 3단계에서 복사한 값을 넣습니다:
+각 파일을 열어 3단계에서 복사한 값을 넣습니다:
 
 ```
 SUPABASE_URL=https://xxxxxxxxxxxx.supabase.co
 SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
 
-`.env` 는 `.gitignore` 에 등록되어 있어 커밋되지 않습니다.
+**개발 앱은 `.env` 를 읽지 않습니다.** `.env.development` 가 없으면 운영 서버로 넘어가지
+않고 "설정이 필요해요" 화면에서 멈춥니다. 두 파일 모두 `.gitignore` 에 등록되어 있어
+커밋되지 않습니다.
 
 ## 5. 팀원에게 나눠주기
 
-팀원들은 각자 앱을 실행해야 하므로, **같은 `.env` 값**을 공유해야 합니다.
+팀원들은 각자 앱을 실행해야 하므로, **같은 `.env.development` 값**을 공유해야 합니다.
 (같은 Supabase 프로젝트를 바라봐야 서로 연결됩니다.)
 
-- 개발 중에는 `.env` 파일을 직접 전달하면 됩니다.
-- 앱으로 패키징해서 배포할 때는 빌드 시점에 값이 포함되므로, 팀원은 아무 설정도 할 필요가 없습니다.
+- 개발 중에는 `.env.development` 파일을 직접 전달하면 됩니다.
+- 앱으로 패키징해서 배포할 때는 빌드 시점에 운영 값이 포함되므로, 받는 사람은 아무 설정도 할 필요가 없습니다.
+
+## 6. 개발용 프로젝트 준비
+
+개발용 프로젝트에도 운영과 **같은 준비**가 필요합니다. 빠뜨리면 개발 앱에서 "데이터베이스가
+최신 상태가 아니에요" 나 로그인 실패가 납니다.
+
+1. 2단계처럼 `schema.sql` 을 실행합니다
+2. **Authentication → Providers → Anonymous sign-ins** 를 켭니다 (아래 "보안 참고")
+3. (선택) **Database → Extensions** 에서 `pg_cron` 을 켜고 `schema.sql` 을 한 번 더 실행합니다
+4. 어드민으로 개발 데이터를 볼 거라면 아래 "어드민으로 데이터 보기" 를 따릅니다
+
+**스키마를 바꿀 때는 개발 프로젝트에 먼저 돌리고, 확인한 뒤 운영에 돌립니다.**
+`npm run check:expiry` 가 쓰는 `expiry-test.sql`(초대코드 유효시간을 10초로 줄임)도 **개발
+프로젝트에만** 돌립니다.
+
+## 7. 어드민으로 데이터 보기
+
+어드민(`/admin`)은 접속한 Supabase 프로젝트의 숫자를 보여 줍니다. 그래서 **어디서 띄웠는지가
+곧 어느 데이터를 보는지**입니다.
+
+| 보고 싶은 것 | 여는 곳 | 접속 정보 |
+|---|---|---|
+| 운영 데이터 | 배포된 `https://simsim-friends.vercel.app/admin/` | Vercel 의 `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| 개발 데이터 | 로컬 `npm run dev:web` 의 `http://localhost:3000/admin/` | `apps/web/.env.development.local` |
+
+`apps/web/.env.development.local` 에는 **개발용 프로젝트**의 값을 넣습니다.
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://yyyyyyyyyyyy.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+```
+
+`next dev` 는 이 파일을 `.env.local` 보다 먼저 읽으므로, `.env.local` 에 운영 값이 남아
+있어도 개발 값이 이깁니다. 반대로 `next build` · `next start` 는 이 파일을 읽지 않습니다.
+
+개발 프로젝트에서도 어드민으로 들어가려면 그 프로젝트에 따로 준비해야 합니다. 방법은
+운영과 같습니다([CLAUDE.md](../CLAUDE.md) "어드민(`/admin`) 관례").
+
+1. SQL Editor 에서 `insert into public.admins (email) values ('you@example.com');`
+2. **Authentication → Users → Add user** 로 같은 주소의 계정을 만들고 **Auto Confirm User** 를 체크
+3. **Authentication → Hooks → Before User Created** 에 `restrict_admin_signup` 을 겁니다
 
 ---
 

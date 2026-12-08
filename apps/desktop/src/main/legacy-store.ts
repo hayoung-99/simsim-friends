@@ -12,9 +12,14 @@
  *
  * 개발용 프로필(`SIMSIM_PROFILE`)로 띄운 것은 `app.setPath` 로 아예 다른 자리를 쓰므로
  * 옮겨 올 것이 없다. 그때는 빈 배열을 돌려준다.
+ *
+ * **개발 앱(`npm start`)도 옮겨 오지 않는다.** 옛 폴더에 든 것은 운영 서버의 세션과 방
+ * 목록이라, 개발 서버를 보는 개발 앱이 가져가면 엉뚱한 신원으로 시작한다. 실제로 개발자
+ * 컴퓨터에는 `buddling` · `tap-tap` 폴더가 남아 있다.
  */
 
 import path from 'node:path'
+import type { AppChannel } from './env'
 
 /**
  * 이름을 바꿀 때마다 한 줄이 붙는다. **가까운 것부터** 적는다.
@@ -35,10 +40,16 @@ const LEGACY_STORES: ReadonlyArray<readonly [directory: string, file: string]> =
 /**
  * @param appDataDir 운영체제가 앱마다 폴더를 만들어 주는 자리 (`app.getPath('appData')`)
  * @param profile 개발용 프로필 이름. 있으면 옮겨 올 것이 없다
+ * @param channel 개발 앱이면 옮겨 올 것이 없다
  */
-export function legacyStorePaths(appDataDir: string, profile?: string | null): string[] {
+export function legacyStorePaths(
+  appDataDir: string,
+  profile?: string | null,
+  channel: AppChannel = 'production',
+): string[] {
   if (!appDataDir) return []
   if (profile) return []
+  if (channel === 'development') return []
 
   return LEGACY_STORES.map(([directory, file]) => path.join(appDataDir, directory, file))
 }

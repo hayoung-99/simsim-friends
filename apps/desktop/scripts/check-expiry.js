@@ -1,7 +1,7 @@
 /**
  * 초대코드가 정말로 만료되는지 실제 Supabase 로 확인한다.
  *
- * 24시간을 기다릴 수는 없으니, 먼저 `supabase/expiry-test.sql` 을 실행해
+ * 24시간을 기다릴 수는 없으니, 먼저 **개발용 프로젝트에** `supabase/expiry-test.sql` 을 실행해
  * 유효시간을 10초로 줄여 두고 이 스크립트를 돌린다.
  *
  *   node scripts/check-expiry.js
@@ -12,9 +12,11 @@
 const path = require('node:path')
 const crypto = require('node:crypto')
 
+// **개발용 Supabase 프로젝트를 본다** (`.env.development`). 유효시간을 줄이는 SQL 도 그
+// 프로젝트에 돌린다 — 운영에 돌리면 그동안 실제 사용자의 초대코드가 10초 만에 만료된다.
 // 앱 폴더 → 저장소 루트 순으로 본다 (설정 파일은 루트에 하나만 두는 것이 관례다)
-require('dotenv').config({ path: path.join(__dirname, '..', '.env') })
-require('dotenv').config({ path: path.join(__dirname, '..', '..', '..', '.env') })
+require('dotenv').config({ path: path.join(__dirname, '..', '.env.development') })
+require('dotenv').config({ path: path.join(__dirname, '..', '..', '..', '.env.development') })
 
 // 소스가 아니라 빌드 산출물을 읽는다 (`src/services` 는 이제 타입스크립트다).
 // 먼저 `npm run build` 가 돌아야 한다 — package.json 의 이 명령들이 그렇게 되어 있다.
@@ -39,7 +41,7 @@ async function step(label, run) {
 
 async function main() {
   if (!URL || !KEY) {
-    console.error('SUPABASE_URL / SUPABASE_ANON_KEY 가 없습니다.')
+    console.error('SUPABASE_URL / SUPABASE_ANON_KEY 가 없습니다. 개발용 프로젝트의 값을 .env.development 에 넣으세요.')
     process.exit(1)
   }
   console.log(`Supabase: ${URL}\n`)

@@ -24,6 +24,11 @@ describe('legacyStorePaths', () => {
     expect(legacyStorePaths(APP_DATA, 'shot')).toEqual([])
   })
 
+  it('개발 앱(npm start)은 옮겨 오지 않는다 — 옛 폴더에 든 것은 운영 서버의 신원이다', () => {
+    expect(legacyStorePaths(APP_DATA, undefined, 'development')).toEqual([])
+    expect(legacyStorePaths(APP_DATA, undefined, 'production')).toHaveLength(3)
+  })
+
   it('프로필이 비어 있는 것은 프로필이 없는 것으로 본다', () => {
     for (const empty of ['', null, undefined]) {
       expect(legacyStorePaths('/tmp/appdata', empty)).not.toHaveLength(0)
