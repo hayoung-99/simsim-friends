@@ -152,9 +152,22 @@ function createSupabaseNet({ url, anonKey, storage }: Required<Pick<NetConfig, '
           15000,
         )
 
+        let joined = false
         channel.subscribe(async (status, error) => {
+          // 붙은 뒤에 서버가 닫은 채널은 라이브러리가 다시 붙여 주지 않는다. 그대로 두면
+          // `rooms` 에 남아 "붙어 있음" 으로 답해서 앱을 다시 켜기 전까지 영영 "연결 중"
+          // 이다 (presence 한도를 넘겼을 때 실제로 그랬다). 내가 끊은 것이면 `disconnect()`
+          // 가 이미 `rooms` 에서 지운 뒤라 여기 걸리지 않는다.
+          const droppedByServer =
+            joined && status === 'CLOSED' && rooms.get(team.id)?.channel === channel
+          if (droppedByServer) rooms.delete(team.id)
           emitter.emit('status', { teamId: team.id, status })
+          if (droppedByServer) {
+            emitter.emit('dropped', { teamId: team.id })
+            return
+          }
           if (status === 'SUBSCRIBED') {
+            joined = true
             clearTimeout(timeout)
             await channel.track({
               memberId: member.id,
@@ -235,15 +248,12 @@ function createSupabaseNet({ url, anonKey, storage }: Required<Pick<NetConfig, '
         p_team_id: teamId,
         p_character_key: characterKey,
       })
+      // presence 는 다시 보내지 않는다. 받는 쪽(`onlineIn()`)은 첫 릴리스부터 memberId 만
+      // 읽고, 팀원의 캐릭터는 roster 방송 뒤 서버에서 다시 받는다. 게다가 1초에 여섯 번쯤
+      // 보내면 서버가 "Client presence rate limit exceeded" 로 채널을 닫아서, 캐릭터를
+      // 빠르게 바꾸는 것만으로 연결이 끊겼다. 다시 붙을 때 최신 값으로 붙도록 기억만 한다.
       const room = rooms.get(teamId)
-      if (room) {
-        room.member = { ...room.member, characterKey }
-        await room.channel.track({
-          memberId: member.id,
-          nickname: member.nickname,
-          characterKey: member.characterKey,
-        })
-      }
+      if (room) room.member = { ...room.member, characterKey: member.characterKey }
       return member
     },
 
@@ -253,15 +263,9 @@ function createSupabaseNet({ url, anonKey, storage }: Required<Pick<NetConfig, '
         p_team_id: teamId,
         p_nickname: nickname,
       })
+      // presence 를 다시 보내지 않는 이유는 `setCharacter()` 와 같다
       const room = rooms.get(teamId)
-      if (room) {
-        room.member = { ...room.member, nickname: member.nickname }
-        await room.channel.track({
-          memberId: member.id,
-          nickname: member.nickname,
-          characterKey: member.characterKey,
-        })
-      }
+      if (room) room.member = { ...room.member, nickname: member.nickname }
       await this.announceRosterChange(teamId)
       return member
     },

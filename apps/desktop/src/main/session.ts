@@ -116,6 +116,8 @@ function createSession({
   const connections = new Map<string, ConnectionState>()
   /** teamId → 마지막으로 보낸 시각 */
   const lastTapAt = new Map<string, number>()
+  /** teamId → 지금 서버에 보내고 있는 캐릭터 바꾸기와, 그 사이 새로 고른 값 (`sendCharacter()`) */
+  const characterSends = new Map<string, { next: string | null; done: Promise<void> }>()
   /**
    * 지금 화면에서 치워 둔 방들 (기획서 "숨기기는 한 마리씩").
    *
@@ -174,6 +176,12 @@ function createSession({
               : 'connecting',
       )
       publish()
+    })
+    // 서버가 채널을 닫으면 Realtime 은 스스로 다시 붙지 않는다. 아직 그 방에 있으면
+    // 끊겼을 때와 같은 길(재시도 예약)로 다시 붙인다 — 안 그러면 앱을 다시 켜기 전까지
+    // "연결 중" 에 머문다.
+    net.on('dropped', ({ teamId }) => {
+      if (memberships.has(teamId)) scheduleRetry()
     })
   }
 
@@ -309,6 +317,43 @@ function createSession({
     // 안 지우면, 숨겨 둔 방을 나갔다가 **같은 방에 다시 들어왔을 때** 캐릭터가 숨은
     // 채로 태어난다. 그 사람에게는 캐릭터가 안 나오는 고장으로 보인다.
     hiddenTeams.delete(teamId)
+  }
+
+  /**
+   * 고른 캐릭터를 서버에 보낸다. **팀마다 한 번에 하나씩, 보내는 사이에 또 고르면
+   * 마지막 것만** 보낸다.
+   *
+   * 고를 때마다 곧장 보내면 요청들이 서버에 닿는 순서가 보장되지 않아 마지막에 고른
+   * 것이 아닌 값이 남을 수 있고, 팀원 쪽도 누른 수만큼 명단을 다시 받는다. 화면은
+   * `setCharacter()` 가 이미 바꿔 두었으니 여기서 늦어져도 사용자는 기다리지 않는다.
+   */
+  function sendCharacter(teamId: string, characterKey: string): Promise<void> {
+    const running = characterSends.get(teamId)
+    if (running) {
+      running.next = characterKey
+      return running.done
+    }
+    const job: { next: string | null; done: Promise<void> } = {
+      next: characterKey,
+      done: Promise.resolve(),
+    }
+    job.done = (async () => {
+      try {
+        while (job.next !== null) {
+          const key = job.next
+          job.next = null
+          await requireNet().setCharacter(teamId, key)
+        }
+        await requireNet().announceRosterChange(teamId)
+        await refresh()
+      } catch (error) {
+        emitter.emit('error', toFriendlyError(error).message)
+      } finally {
+        characterSends.delete(teamId)
+      }
+    })()
+    characterSends.set(teamId, job)
+    return job.done
   }
 
   /** 서버가 준 목록으로 소속을 갈아끼운다 */
@@ -610,15 +655,7 @@ function createSession({
       commit()
       emitter.emit('character', { teamId, characterKey })
 
-      if (net) {
-        try {
-          await net.setCharacter(teamId, characterKey)
-          await net.announceRosterChange(teamId)
-          await refresh()
-        } catch (error) {
-          emitter.emit('error', toFriendlyError(error).message)
-        }
-      }
+      if (net) await sendCharacter(teamId, characterKey)
       return snapshot()
     },
 

@@ -165,6 +165,69 @@ describe('세션 — 팀마다 따로 관리되는 것들', () => {
   })
 })
 
+describe('세션 — 캐릭터를 빠르게 여러 번 바꿀 때', () => {
+  // 고를 때마다 곧장 보내면 서버에 닿는 순서가 보장되지 않고, 팀원도 누른 수만큼
+  // 명단을 다시 받는다. 보내는 사이에 고른 것은 마지막 하나만 보낸다.
+  it('서버에는 마지막에 고른 것이 남고, 중간 것은 건너뛴다', async () => {
+    const ctx = makeSession()
+    const created = await ctx.session.createTeam({ name: '디자인팀', nickname: '나영' })
+    const teamId = created.memberships[0].team.id
+    const sent = vi.spyOn(ctx.net, 'setCharacter')
+
+    const picks = ['dog', 'panda', 'duck', 'bunny', 'panda']
+    await Promise.all(picks.map((key) => ctx.session.setCharacter(teamId, key)))
+
+    expect(sent.mock.calls.map(([, key]) => key)).toEqual(['dog', 'panda'])
+    const [mine] = await ctx.net.getMyTeams()
+    expect(mine.member.characterKey).toBe('panda')
+    expect(ctx.session.snapshot().memberships[0].member.characterKey).toBe('panda')
+  })
+
+  it('화면은 보내기를 기다리지 않고 바로 바뀐다', async () => {
+    const ctx = makeSession()
+    const created = await ctx.session.createTeam({ name: '디자인팀', nickname: '나영' })
+    const teamId = created.memberships[0].team.id
+
+    const pending = ctx.session.setCharacter(teamId, 'duck')
+    expect(ctx.session.snapshot().memberships[0].member.characterKey).toBe('duck')
+    await pending
+  })
+
+  it('팀이 다르면 서로 기다리지 않는다', async () => {
+    const ctx = makeSession()
+    const a = await ctx.session.createTeam({ name: '디자인팀', nickname: '나영' })
+    const b = await ctx.session.createTeam({ name: '개발팀', nickname: '나영' })
+    const [designId, devId] = [a.memberships[0].team.id, b.memberships[1].team.id]
+    const sent = vi.spyOn(ctx.net, 'setCharacter')
+
+    await Promise.all([
+      ctx.session.setCharacter(designId, 'bunny'),
+      ctx.session.setCharacter(devId, 'panda'),
+    ])
+
+    expect(sent.mock.calls).toEqual([
+      [designId, 'bunny'],
+      [devId, 'panda'],
+    ])
+  })
+
+  it('보내다 실패하면 한 번 알리고, 다음에 고른 것은 다시 보낸다', async () => {
+    const ctx = makeSession()
+    const created = await ctx.session.createTeam({ name: '디자인팀', nickname: '나영' })
+    const teamId = created.memberships[0].team.id
+    const errors: string[] = []
+    ctx.session.on('error', (message) => errors.push(message))
+    failOnce(ctx.net, 'setCharacter')
+
+    await ctx.session.setCharacter(teamId, 'dog')
+    expect(errors).toHaveLength(1)
+
+    await ctx.session.setCharacter(teamId, 'duck')
+    const [mine] = await ctx.net.getMyTeams()
+    expect(mine.member.characterKey).toBe('duck')
+  })
+})
+
 describe('세션 — 캐릭터 한 마리씩 숨기기', () => {
   it('한 마리를 숨기면 그 방만 숨겨지고 나머지는 그대로다', async () => {
     const ctx = makeSession()
@@ -591,6 +654,35 @@ describe('세션 — 끊긴 연결 되살리기', () => {
     await ctx.session.recover()
 
     expect(ctx.net.connectedTeamIds()).toHaveLength(1)
+  })
+
+  // 진짜 서버는 presence 를 너무 자주 보내면 채널을 닫고, Realtime 은 그 채널을 스스로
+  // 다시 붙이지 않는다. 예전에는 앱을 다시 켜기 전까지 "연결 중" 에 머물렀다.
+  it('서버가 채널을 닫으면 잠시 뒤 스스로 다시 붙는다', async () => {
+    vi.useFakeTimers()
+    const created = await ctx.session.createTeam({ name: '디자인팀', nickname: '나영' })
+    const teamId = created.memberships[0].team.id
+
+    ctx.server.dropChannel({ teamId, userId: 'user-me' })
+    expect(ctx.net.connectedTeamIds()).toHaveLength(0)
+    expect(ctx.session.snapshot().memberships[0].connection).not.toBe('connected')
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(ctx.net.connectedTeamIds()).toEqual([teamId])
+    expect(ctx.session.snapshot().memberships[0].connection).toBe('connected')
+  })
+
+  it('내가 끊은 채널은 다시 붙이지 않는다 — 나간 방에 매달리면 안 된다', async () => {
+    vi.useFakeTimers()
+    const created = await ctx.session.createTeam({ name: '디자인팀', nickname: '나영' })
+    const teamId = created.memberships[0].team.id
+    const connect = vi.spyOn(ctx.net, 'connect')
+
+    await ctx.session.leaveTeam(teamId)
+    await vi.advanceTimersByTimeAsync(60000)
+
+    expect(connect).not.toHaveBeenCalled()
+    expect(ctx.net.connectedTeamIds()).toHaveLength(0)
   })
 
   it('앱을 끄면 재시도 예약도 함께 사라진다', async () => {

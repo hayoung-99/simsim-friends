@@ -87,6 +87,8 @@ interface Connection {
   userId: string
   deliver(event: 'tap' | 'roster', payload: Record<string, unknown>): void
   presence(onlineIds: string[]): void
+  /** 서버가 이 연결을 닫았다 (`supabase-net` 이 presence 한도를 넘겼을 때 받는 것) */
+  dropped(): void
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -467,6 +469,21 @@ function createFakeServer({ random = Math.random, now = () => Date.now() } = {})
       syncPresence(connection.teamId)
     },
 
+    /**
+     * 테스트용: 서버가 이 사람의 그 팀 채널을 닫은 것처럼 한다. 진짜 서버는 presence
+     * 를 1초에 여섯 번쯤 보내면 이렇게 닫았다. 다시 붙는 것은 클라이언트의 몫이다.
+     */
+    dropChannel({ teamId, userId }: { teamId: string; userId: string }) {
+      const room = connections.get(teamId) ?? new Set<Connection>()
+      // 도는 중에 지금 것을 지우는 것은 Set 이 허락한다 (다음 것을 건너뛰지 않는다)
+      for (const connection of room) {
+        if (connection.userId !== userId) continue
+        room.delete(connection)
+        connection.dropped()
+      }
+      syncPresence(teamId)
+    },
+
     broadcast,
   }
 }
@@ -572,6 +589,13 @@ function createFakeNet({
           else emitter.emit('roster', payload as unknown as NetEvents['roster'])
         },
         presence: (onlineIds) => emitter.emit('presence', { teamId: team.id, onlineIds }),
+        // supabase-net 과 같은 규약 — 붙어 있는 목록에서 빼고 나서 알린다
+        dropped: () => {
+          if (rooms.get(team.id)?.connection !== connection) return
+          rooms.delete(team.id)
+          emitter.emit('status', { teamId: team.id, status: 'CLOSED' })
+          emitter.emit('dropped', { teamId: team.id })
+        },
       }
       // 붙는 데 실패하면 방을 남기지 않는다 — 반쯤 열린 방이 남으면 다음 연결이
       // 이미 붙어 있는 줄 알고 건너뛴다 (supabase-net 도 같은 이유로 되돌린다)

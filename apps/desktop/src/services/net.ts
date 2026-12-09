@@ -61,6 +61,12 @@ export type NetEvents = {
   roster: { teamId: string }
   presence: { teamId: string; onlineIds: string[] }
   status: { teamId: string; status: ChannelStatus }
+  /**
+   * 내가 끊지 않았는데 서버가 이 팀 채널을 닫았다. 붙어 있는 목록에서는 이미 빠졌으니
+   * 다시 붙이는 일만 남는다. **`status` 의 `CLOSED` 와 따로 둔다** — 그쪽은 내가 끊을
+   * 때(나가기 · 다시 붙기 직전)에도 오므로, 그것만 보고 다시 붙이면 나간 방에 매달린다.
+   */
+  dropped: { teamId: string }
 }
 
 export interface Net {
