@@ -53,7 +53,7 @@ export function createBubble(element: HTMLElement): Bubble {
     // 여기서는 언제 보일지만 정하므로, 두 곳이 클래스 이름으로 얽히지 않는다.
     element.dataset.visible = 'false'
     // 연달아 호출돼도 애니메이션이 다시 시작되도록 리플로우를 강제한다
-    void element.offsetWidth
+    void element.getBoundingClientRect()
     apply() // 글자가 바뀌면 크기도 달라지므로 다시 잡는다
     element.dataset.visible = 'true'
 

@@ -65,7 +65,7 @@ export function createNameplate(container: HTMLElement): Nameplate {
     )
     if (existing) {
       existing.classList.remove('animate-chip')
-      void existing.offsetWidth
+      void existing.getBoundingClientRect()
       existing.classList.add('animate-chip')
       arm(existing) // 애니메이션만 되감고 타이머를 그대로 두면 늘린 만큼 살지 못한다
       return

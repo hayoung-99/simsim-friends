@@ -28,7 +28,7 @@ describe('withSessionRecovery', () => {
     const { call, count } = callThatReturns('된다')
     let forgot = 0
 
-    expect(await withSessionRecovery(call, async () => void forgot++)).toBe('된다')
+    expect(await withSessionRecovery(call, async () => { forgot++ })).toBe('된다')
     expect(count()).toBe(1)
     expect(forgot).toBe(0)
   })
@@ -37,7 +37,7 @@ describe('withSessionRecovery', () => {
     const { call, count } = callThatReturns(expired(), '된다')
     let forgot = 0
 
-    expect(await withSessionRecovery(call, async () => void forgot++)).toBe('된다')
+    expect(await withSessionRecovery(call, async () => { forgot++ })).toBe('된다')
     expect(count()).toBe(2)
     expect(forgot).toBe(1)
   })
@@ -50,7 +50,7 @@ describe('withSessionRecovery', () => {
     const { call, count } = callThatReturns(expired())
     let forgot = 0
 
-    await expect(withSessionRecovery(call, async () => void forgot++)).rejects.toThrow(
+    await expect(withSessionRecovery(call, async () => { forgot++ })).rejects.toThrow(
       SESSION_EXPIRED,
     )
     expect(count()).toBe(2)
@@ -62,7 +62,7 @@ describe('withSessionRecovery', () => {
     const { call, count } = callThatReturns(new Error('error.TEAM_FULL'))
     let forgot = 0
 
-    await expect(withSessionRecovery(call, async () => void forgot++)).rejects.toThrow(
+    await expect(withSessionRecovery(call, async () => { forgot++ })).rejects.toThrow(
       'error.TEAM_FULL',
     )
     expect(count()).toBe(1)
