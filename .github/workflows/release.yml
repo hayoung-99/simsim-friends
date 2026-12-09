@@ -31,9 +31,17 @@
 # 랜딩페이지의 받기 버튼도, 앱의 자동 업데이트도 헛걸음한다. 둘 다 /releases/latest
 # 를 본다.
 #
+# 저장소가 둘이다 (2026-12). 이 워크플로는 **비공개 개발 저장소**에서 돌고, 설치 파일은
+# **공개 저장소**(`hayoung-99/simsim-friends`)의 Releases 에 올린다. 이미 깔린 앱의 자동
+# 업데이트와 랜딩의 받기 단추가 그 공개 저장소를 보기 때문이다 (apps/desktop/package.json
+# 의 build.publish · apps/web/lib/site.ts). 그래서
+#   - release-please 의 버전 · 변경 목록 · 태그는 이 저장소에 남고
+#   - 설치 파일과 사용자가 읽는 릴리스는 공개 저장소에 생긴다.
+# 공개 저장소에 쓰려면 기본 GITHUB_TOKEN 으로는 안 되고, 그 저장소에 contents: write
+# 권한이 있는 PAT 를 `PUBLIC_RELEASE_TOKEN` 으로 넣어 둬야 한다.
+#
 # 주의: 코드 서명을 하지 않으므로 받는 사람은 macOS Gatekeeper·Windows SmartScreen
-# 경고를 한 번 넘겨야 합니다. 넘기는 순서는 README 와 랜딩페이지에 적어 두었습니다
-# (배포 절차를 적은 docs/RELEASE.md 는 저장소에 올리지 않는 로컬 문서입니다).
+# 경고를 한 번 넘겨야 합니다. 넘기는 순서는 README 와 랜딩페이지에 적어 두었습니다.
 
 name: release
 
@@ -96,15 +104,44 @@ jobs:
           manifest-file: .release-please-manifest.json
           skip-github-release: true
 
-  build:
+  # ── 공개 저장소에 초안 릴리스를 먼저 만들어 둔다 ──
+  #
+  # 한 저장소일 때는 release-please 가 만든 초안에 세 빌드가 파일을 얹었다. 이제 그
+  # 초안은 이 저장소에 생기고 공개 저장소에는 아무것도 없다. 그대로 두면 세 러너의
+  # electron-builder 가 저마다 "없으니 만든다" 를 동시에 해서 **초안이 여러 개** 생기고,
+  # 파일이 그 사이에 흩어진다. 그래서 빌드보다 먼저 하나를 만들어 둔다.
+  #
+  # 공개 저장소에는 태그가 없으므로 초안을 공개하는 순간 그 저장소의 `main` 끝에 태그가
+  # 생긴다. 공개 저장소의 커밋은 README 뿐이라 태그가 가리키는 코드도 없다 — 의도한 것이다.
+  public-draft:
     needs: prepare
-    # 릴리스 PR 이 머지됐거나, 태그를 직접 밀었을 때 돈다.
-    # prepare 가 통째로 건너뛰어져도(태그를 민 경우) 여기는 돌아야 하므로 always() 가 필요하다.
     if: |
       always() && (
         needs.prepare.outputs.released == 'true' ||
         startsWith(github.ref, 'refs/tags/v')
       )
+    runs-on: ubuntu-latest
+    steps:
+      - name: 공개 저장소에 초안 릴리스 만들기
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          PUBLIC_REPO: hayoung-99/simsim-friends
+          TAG: ${{ needs.prepare.outputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          # 다시 돌린 실행이면 이미 있다. 같은 태그로 하나 더 만들지 않는다
+          if gh release view "${TAG}" --repo "${PUBLIC_REPO}" >/dev/null 2>&1; then
+            echo "이미 있음: ${TAG}"
+          else
+            gh release create "${TAG}" --repo "${PUBLIC_REPO}" --draft \
+              --title "SimSim Friends ${TAG}" --notes "빌드 중"
+          fi
+
+  build:
+    needs: [prepare, public-draft]
+    # 릴리스 PR 이 머지됐거나, 태그를 직접 밀었을 때 돈다.
+    # prepare 가 통째로 건너뛰어져도(태그를 민 경우) 여기는 돌아야 하므로 always() 가 필요하다.
+    if: always() && needs.public-draft.result == 'success'
 
     permissions:
       contents: write
@@ -167,10 +204,12 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: node scripts/bake-config.js
 
+      # 올리는 곳은 공개 저장소다 (build.publish). 기본 GITHUB_TOKEN 은 이 저장소에만
+      # 쓸 수 있으므로 공개 저장소 권한이 있는 토큰을 넘긴다.
       - name: 패키징
         working-directory: apps/desktop
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
         run: npx electron-builder ${{ matrix.target }} --publish always
 
   publish:
@@ -184,9 +223,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: 설치 안내를 붙이고 릴리스를 공개한다
+      - name: 설치 안내를 붙이고 공개 저장소의 릴리스를 공개한다
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          PRIVATE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLIC_REPO: hayoung-99/simsim-friends
           TAG: ${{ needs.prepare.outputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
@@ -195,17 +236,29 @@ jobs:
           # 넘기는가"다. 그래서 설치 안내를 위에 두고 변경 목록을 아래에 붙인다.
           sed "s/{version}/${TAG}/g" docs/release-notes.md > "${RUNNER_TEMP}/notes.md"
 
-          changelog=$(gh release view "${TAG}" --json body --jq .body || true)
+          # 변경 목록은 release-please 가 **이 저장소**의 초안 릴리스에 적어 두었다
+          changelog=$(GH_TOKEN="${PRIVATE_TOKEN}" gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body || true)
           if [ -n "${changelog}" ]; then
             printf '\n\n---\n\n' >> "${RUNNER_TEMP}/notes.md"
             printf '%s\n' "${changelog}" >> "${RUNNER_TEMP}/notes.md"
           fi
 
-          gh release edit "${TAG}" \
+          gh release edit "${TAG}" --repo "${PUBLIC_REPO}" \
             --title "SimSim Friends ${TAG}" \
             --notes-file "${RUNNER_TEMP}/notes.md" \
             --draft=false \
             --latest
+
+      # 이 저장소의 초안도 공개로 바꿔 태그를 만든다. release-please 는 다음 릴리스를
+      # 계산할 때 **이 저장소의 태그**를 기준점으로 삼으므로, 초안으로 남겨 두면 아래
+      # refresh 가 역사를 처음부터 다시 훑어 엉뚱한 버전을 제안한다. 기본 GITHUB_TOKEN 이
+      # 만든 태그는 `on: push: tags` 를 다시 깨우지 않으니 빌드가 두 번 돌지 않는다.
+      - name: 개발 저장소의 릴리스도 공개해 태그를 남긴다
+        if: needs.prepare.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false
 
   # ── 태그가 생긴 뒤에 다음 릴리스 PR 을 계산한다 ──
   #

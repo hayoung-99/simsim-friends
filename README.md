@@ -51,7 +51,7 @@ SimSim Friends는 그 사이를 채웁니다. 내가 내 캐릭터를 톡 누르
 
 - [SimSim Friends 홈페이지](https://simsim-friends.vercel.app/#download) — 내 컴퓨터에 맞는
   파일을 알아서 골라 줍니다
-- [GitHub 릴리스](https://github.com/hayoung-99/simsim-friends/releases) — 지난 버전까지 전부
+- [GitHub 릴리스](https://github.com/hayoung-99/simsim-friends/releases) — 운영체제별 설치 파일이 모두 있습니다
 
 ### 처음 한 번만
 
@@ -222,36 +222,6 @@ Windows 와 Linux 는 조용히 받아 뒀다가 알려 줍니다(Linux 는 받�
 
 ---
 
-## 직접 만들어 보려면
-
-Node 는 `.nvmrc` 에 적힌 버전을 씁니다. 실시간 전달과 방 정보 저장에 Supabase 무료
-플랜을 쓰기 때문에, 프로젝트를 하나 만들어 접속 정보를 넣어야 해요 —
-[docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) 에 순서가 있습니다.
-
-```bash
-nvm use
-npm ci
-npm start   # 빌드하고 앱을 띄웁니다
-```
-
-접속 정보가 없어도 앱은 켜지고, 무엇을 해야 하는지 창이 안내해 줍니다. 화면만
-둘러보려면 `SIMSIM_FAKE_NET=1 npm start` 로 가짜 서버를 쓸 수도 있어요.
-
-자주 쓰는 것들.
-
-```bash
-npm test           # 단위 테스트 (Supabase 없이 돕니다)
-npm run typecheck  # 타입 검사
-npm run lint       # 린트
-npm run build      # 화면·preload·메인 빌드
-npm run start:both # 한 대에서 두 사람인 척 동시에 띄우기
-```
-
-구조를 한 줄로 적으면, `apps/desktop` 이 Electron 앱이고 `apps/web` 이 홈페이지,
-`packages/shared` 가 둘이 함께 보는 것, `supabase/schema.sql` 이 데이터베이스입니다.
-
----
-
 ## 라이선스
 
-[MIT](LICENSE). 자유롭게 쓰고 고치셔도 됩니다.
+[MIT](LICENSE).

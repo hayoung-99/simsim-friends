@@ -1,7 +1,7 @@
 # 개발 안내
 
 README 는 앱을 **쓰는** 사람을 위한 안내서로 두고, **만드는** 쪽이 보는 것은 여기에
-모읍니다. 둘 다 저장소에 함께 올라갑니다. 고칠 때 지켜야 할 관례와 함정은
+모읍니다. 이 문서는 비공개 개발 저장소에만 있고, 공개 저장소에는 README 만 걸립니다. 고칠 때 지켜야 할 관례와 함정은
 [../CLAUDE.md](../CLAUDE.md), 왜 이 제품인지는 [PRODUCT.md](PRODUCT.md) 에 있습니다.
 
 ---
@@ -87,7 +87,8 @@ npm run dist          # 설치 파일 만들기 (접속 정보를 앱에 구워 
 
 CI(`.github/workflows/ci.yml`)가 미는 것마다 돌리는 것은 `npm test` ·
 `npm run typecheck` · `npm run lint` · `npm run build` · `npm run check:site`
-다섯입니다. 이 다섯이 통과하지 않으면 `main` 규칙셋이 머지를 막습니다.
+다섯입니다. 비공개 저장소라 GitHub 이 빨간 PR 을 막아 주지 않으므로, 머지하기 전에
+`gh pr checks <번호> --watch` 로 초록을 확인합니다 (CLAUDE.md "브랜치와 PR").
 
 `npm run check` 는 기기 두 대인 척하며 방 만들기 → 초대코드 참여 → 콕 찌르기 →
 접속 상태 → 방 나가기까지 진짜 RPC·Realtime 을 거쳐 확인하고, 만든 데이터는 지웁니다.
@@ -367,7 +368,9 @@ main 에 머지 → 랜딩페이지는 바로 배포되고,
   키가 알려져도 안전한 구조(RLS + security definer 함수)에 기대야 합니다.
 - 키는 커밋하지 말고 **GitHub Actions 시크릿**으로 넣으세요. 태그를 밀면
   `.github/workflows/release.yml` 이 빌드해 Releases 에 올립니다.
-- **비공개 저장소의 릴리스 파일은 외부인이 받을 수 없습니다.**
+- **비공개 저장소의 릴리스 파일은 외부인이 받을 수 없습니다.** 그래서 개발은 비공개
+  저장소에서 하고, 설치 파일은 공개 저장소(`hayoung-99/simsim-friends`)의 Releases 에
+  올립니다. 그쪽에 쓰는 토큰이 `PUBLIC_RELEASE_TOKEN` 시크릿입니다.
 - **코드 서명이 없어 처음 열 때 경고가 뜹니다.** 넘기는 방법을 README·랜딩페이지·
   릴리스 노트에 함께 적어 두었습니다. 이 안내가 없으면 대부분 여기서 포기합니다.
 - **Windows 와 Linux 는 자동으로 업데이트됩니다.** 조용히 받아 두었다가 방 창의
