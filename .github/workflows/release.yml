@@ -238,6 +238,15 @@ jobs:
 
           # 변경 목록은 release-please 가 **이 저장소**의 초안 릴리스에 적어 두었다
           changelog=$(GH_TOKEN="${PRIVATE_TOKEN}" gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body || true)
+
+          # release-please 는 변경 목록의 PR 번호 · 커밋 · 비교 링크를 **이 비공개 저장소**로
+          # 건다. 공개 릴리스에 그대로 붙이면 받는 사람에게는 404 이고 비공개 저장소 이름도
+          # 드러난다. 제목의 비교 링크는 글자만 남기고, 항목 끝의 "([#147](…)) ([e1d5a13](…))"
+          # 꼬리는 통째로 지운다.
+          changelog=$(printf '%s\n' "${changelog}" | REPO="${GITHUB_REPOSITORY}" perl -pe '
+            s{\[([^\]]+)\]\(https://github\.com/\Q$ENV{REPO}\E/compare/[^)]*\)}{$1}g;
+            s{ \(\[[^\]]+\]\(https://github\.com/\Q$ENV{REPO}\E/[^)]*\)\)}{}g;
+          ')
           if [ -n "${changelog}" ]; then
             printf '\n\n---\n\n' >> "${RUNNER_TEMP}/notes.md"
             printf '%s\n' "${changelog}" >> "${RUNNER_TEMP}/notes.md"
