@@ -1,19 +1,19 @@
 # Changelog
 
-## [0.12.0](https://github.com/hayoung-99/simsim-friends-private/compare/v0.11.0...v0.12.0) (2026-12-10)
+## 0.12.0 (2026-12-10)
 
 
 ### 새로운 것
 
-* run the local dev app apart from the released app ([#147](https://github.com/hayoung-99/simsim-friends-private/issues/147)) ([e1d5a13](https://github.com/hayoung-99/simsim-friends-private/commit/e1d5a133b4c8b55311ca159d9ae733165545e2e6))
+* run the local dev app apart from the released app
 
 
 ### 고친 것
 
-* **desktop:** rebake panda textures with UV island padding ([#149](https://github.com/hayoung-99/simsim-friends-private/issues/149)) ([3d493f9](https://github.com/hayoung-99/simsim-friends-private/commit/3d493f90c7a632b5aa9f6d81be8399dd1238740f))
-* **desktop:** stop presence re-tracks that got the team channel closed ([#150](https://github.com/hayoung-99/simsim-friends-private/issues/150)) ([0a837a7](https://github.com/hayoung-99/simsim-friends-private/commit/0a837a7161f068be20ff3a701cf4be5a1fed933a))
-* drop void on non-call expressions flagged by newer oxlint ([#151](https://github.com/hayoung-99/simsim-friends-private/issues/151)) ([b64a551](https://github.com/hayoung-99/simsim-friends-private/commit/b64a5515df455c896f3082d7cb5c2adc059072ae))
-* show character thumbnails instantly with pre-baked images ([#145](https://github.com/hayoung-99/simsim-friends-private/issues/145)) ([99738ea](https://github.com/hayoung-99/simsim-friends-private/commit/99738ea8eb018d246e7a57ba8fb67985ab620731))
+* **desktop:** rebake panda textures with UV island padding
+* **desktop:** stop presence re-tracks that got the team channel closed
+* drop void on non-call expressions flagged by newer oxlint
+* show character thumbnails instantly with pre-baked images
 
 ## [0.11.0](https://github.com/hayoung-99/simsim-friends/compare/v0.10.0...v0.11.0) (2026-11-25)
 
