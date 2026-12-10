@@ -60,3 +60,7 @@ jobs:
       # hreflang · sitemap, 그리고 자바스크립트가 예산을 넘지 않았는지.
       - name: 랜딩페이지 점검
         run: npm run check:site
+
+      # 어드민(단독 앱)을 빌드해 띄우고 색인 차단과 CSP 를 본다. Supabase 없이 돈다.
+      - name: 어드민 점검
+        run: npm run check:admin

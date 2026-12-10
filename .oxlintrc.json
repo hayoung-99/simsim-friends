@@ -42,6 +42,7 @@
         "apps/desktop/test/**",
         "*.mts",
         "scripts/**",
+        "apps/admin/scripts/**",
         "apps/*/*.mts"
       ],
       "env": {
@@ -74,7 +75,8 @@
     },
     {
       "files": [
-        "apps/web/**"
+        "apps/web/**",
+        "apps/admin/**"
       ],
       "env": {
         "browser": true,
