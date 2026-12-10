@@ -108,38 +108,10 @@ SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 1. 2단계처럼 `schema.sql` 을 실행합니다
 2. **Authentication → Providers → Anonymous sign-ins** 를 켭니다 (아래 "보안 참고")
 3. (선택) **Database → Extensions** 에서 `pg_cron` 을 켜고 `schema.sql` 을 한 번 더 실행합니다
-4. 어드민으로 개발 데이터를 볼 거라면 아래 "어드민으로 데이터 보기" 를 따릅니다
 
 **스키마를 바꿀 때는 개발 프로젝트에 먼저 돌리고, 확인한 뒤 운영에 돌립니다.**
 `npm run check:expiry` 가 쓰는 `expiry-test.sql`(초대코드 유효시간을 10초로 줄임)도 **개발
 프로젝트에만** 돌립니다.
-
-## 7. 어드민으로 데이터 보기
-
-어드민(`/admin`)은 접속한 Supabase 프로젝트의 숫자를 보여 줍니다. 그래서 **어디서 띄웠는지가
-곧 어느 데이터를 보는지**입니다.
-
-| 보고 싶은 것 | 여는 곳 | 접속 정보 |
-|---|---|---|
-| 운영 데이터 | 배포된 `https://simsim-friends.vercel.app/admin/` | Vercel 의 `NEXT_PUBLIC_SUPABASE_URL` · `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
-| 개발 데이터 | 로컬 `npm run dev:web` 의 `http://localhost:3000/admin/` | `apps/web/.env.development.local` |
-
-`apps/web/.env.development.local` 에는 **개발용 프로젝트**의 값을 넣습니다.
-
-```
-NEXT_PUBLIC_SUPABASE_URL=https://yyyyyyyyyyyy.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-```
-
-`next dev` 는 이 파일을 `.env.local` 보다 먼저 읽으므로, `.env.local` 에 운영 값이 남아
-있어도 개발 값이 이깁니다. 반대로 `next build` · `next start` 는 이 파일을 읽지 않습니다.
-
-개발 프로젝트에서도 어드민으로 들어가려면 그 프로젝트에 따로 준비해야 합니다. 방법은
-운영과 같습니다([CLAUDE.md](../CLAUDE.md) "어드민(`/admin`) 관례").
-
-1. SQL Editor 에서 `insert into public.admins (email) values ('you@example.com');`
-2. **Authentication → Users → Add user** 로 같은 주소의 계정을 만들고 **Auto Confirm User** 를 체크
-3. **Authentication → Hooks → Before User Created** 에 `restrict_admin_signup` 을 겁니다
 
 ---
 

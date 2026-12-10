@@ -65,3 +65,6 @@ xattr -cr "/Applications/SimSim Friends.app"
 macOS 는 코드 서명이 없으면 자동 설치가 불가능해서, 새 버전이 나왔다는 안내만
 뜹니다. 그때 이 페이지에서 다시 받아 주세요.
 
+---
+
+전체 코드와 문서: https://github.com/hayoung-99/simsim-friends

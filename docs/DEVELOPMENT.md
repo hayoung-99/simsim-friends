@@ -1,8 +1,7 @@
 # 개발 안내
 
 README 는 앱을 **쓰는** 사람을 위한 안내서로 두고, **만드는** 쪽이 보는 것은 여기에
-모읍니다. 이 문서는 비공개 개발 저장소에만 있고, 공개 저장소에는 README 만 걸립니다. 고칠 때 지켜야 할 관례와 함정은
-[../CLAUDE.md](../CLAUDE.md), 왜 이 제품인지는 [PRODUCT.md](PRODUCT.md) 에 있습니다.
+모읍니다. 왜 이 제품인지는 [PRODUCT.md](PRODUCT.md) 에 있습니다.
 
 ---
 
@@ -87,8 +86,7 @@ npm run dist          # 설치 파일 만들기 (접속 정보를 앱에 구워 
 
 CI(`.github/workflows/ci.yml`)가 미는 것마다 돌리는 것은 `npm test` ·
 `npm run typecheck` · `npm run lint` · `npm run build` · `npm run check:site`
-다섯입니다. 비공개 저장소라 GitHub 이 빨간 PR 을 막아 주지 않으므로, 머지하기 전에
-`gh pr checks <번호> --watch` 로 초록을 확인합니다 (CLAUDE.md "브랜치와 PR").
+다섯입니다. 이 다섯이 통과하지 않으면 `main` 규칙셋이 머지를 막습니다.
 
 `npm run check` 는 기기 두 대인 척하며 방 만들기 → 초대코드 참여 → 콕 찌르기 →
 접속 상태 → 방 나가기까지 진짜 RPC·Realtime 을 거쳐 확인하고, 만든 데이터는 지웁니다.
@@ -209,10 +207,10 @@ apps/
     ├── components/    마크업 한 벌. 나라말은 밖에서 들어온다
     ├── lib/           문구(copy.*.tsx) · 주소(site.ts) · 구조화 데이터(jsonld.ts)
     ├── public/        그림 · robots.txt · llms.txt
-    └── middleware.ts  보안 헤더와 CSP (/admin 일 때만 넓힌다)
+    └── middleware.ts  보안 헤더와 CSP
 
 packages/
-└── shared/            앱·랜딩·어드민이 함께 보는 것 — @simsim-friends/shared
+└── shared/            앱의 화면과 메인 프로세스가 함께 보는 것 — @simsim-friends/shared
     └── src/           characters · power · i18n/ · state · ipc
 
 scripts/            랜딩 점검 (빌드한 결과를 띄워서 본다)
@@ -350,9 +348,8 @@ alt 글자가 보였습니다. 그리는 결과는 늘 같으므로 앱 아이�
 
 ## 배포하기
 
-저장소를 만드는 것부터 랜딩페이지를 올리는 것까지 [RELEASE.md](RELEASE.md) 에
-순서대로 있습니다. 키 관리, 받는 사람이 겪는 보안 경고 안내, 앞으로 코드 서명과
-자동 업데이트를 붙일 때 짚을 곳까지 정리되어 있습니다.
+릴리스는 `.github/workflows/release.yml` 이 맡습니다. 흐름과 각 단계의 이유는 그
+파일 머리말에 있습니다.
 
 ```
 main 에 머지 → 랜딩페이지는 바로 배포되고,
@@ -368,9 +365,9 @@ main 에 머지 → 랜딩페이지는 바로 배포되고,
   키가 알려져도 안전한 구조(RLS + security definer 함수)에 기대야 합니다.
 - 키는 커밋하지 말고 **GitHub Actions 시크릿**으로 넣으세요. 태그를 밀면
   `.github/workflows/release.yml` 이 빌드해 Releases 에 올립니다.
-- **비공개 저장소의 릴리스 파일은 외부인이 받을 수 없습니다.** 그래서 개발은 비공개
-  저장소에서 하고, 설치 파일은 공개 저장소(`hayoung-99/simsim-friends`)의 Releases 에
-  올립니다. 그쪽에 쓰는 토큰이 `PUBLIC_RELEASE_TOKEN` 시크릿입니다.
+- **이 저장소의 이름과 주인을 바꾸지 마세요.** 이미 깔린 앱의 자동 업데이트와 랜딩의
+  받기 단추가 `hayoung-99/simsim-friends` 의 Releases 를 봅니다
+  (`apps/desktop/package.json` 의 `build.publish` · `apps/web/lib/site.ts`).
 - **코드 서명이 없어 처음 열 때 경고가 뜹니다.** 넘기는 방법을 README·랜딩페이지·
   릴리스 노트에 함께 적어 두었습니다. 이 안내가 없으면 대부분 여기서 포기합니다.
 - **Windows 와 Linux 는 자동으로 업데이트됩니다.** 조용히 받아 두었다가 방 창의
@@ -419,6 +416,11 @@ npm run check:site  # 스스로 어긋나지 않았는지 (CI 도 이걸 돌린�
 일 자체를 적은 절**이라, 덮으면 일어나지 않은 일을 적는 셈이 됩니다. 지금 도는 이름은
 언제나 이 문서 위쪽(["자주 쓰는 명령"](#자주-쓰는-명령)·["눈으로 확인하기"](#눈으로-확인하기))이
 기준입니다.
+
+설계 문서와 코드 주석에 나오는 `CLAUDE.md` · `docs/RELEASE.md` · `docs/BACKLOG.md` ·
+`DESIGN.md` 는 만드는 사람의 작업 문서라 이 저장소에 없습니다. 거기서 가리키는 규칙
+가운데 코드를 고칠 때 필요한 것은 이 문서의 아래 "알아두면 좋은 점" 과 각 파일의
+주석에 있습니다.
 
 ---
 

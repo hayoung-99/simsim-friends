@@ -49,9 +49,10 @@ itself runs in Korean, English, Japanese and Chinese.
   need it, whether it is free, using it alone, installing it on a work computer,
   and what to do if it will not open the first time.
 
-## Downloads on GitHub
+## Source
 
-- [Releases](https://github.com/hayoung-99/simsim-friends/releases): installers for every platform.
+- [GitHub repository](https://github.com/hayoung-99/simsim-friends): full source code, MIT licensed.
+- [Releases](https://github.com/hayoung-99/simsim-friends/releases): installers.
 
 ## 한국어 요약
 
