@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/web/public/assets/hero-cat.webp" alt="바탕화면 위에 서 있는 흰 고양이 캐릭터" width="200">
+<img src="https://simsim-friends.vercel.app/assets/friend-cat.webp" alt="바탕화면 위에 서 있는 흰 고양이 캐릭터" width="200">
 
 # SimSim Friends
 
@@ -28,7 +28,7 @@ SimSim Friends는 그 사이를 채웁니다. 내가 내 캐릭터를 톡 누르
 메신저를 하나 더 만드는 앱이 아니에요. **답을 요구하지 않는 것**이 이 앱의 전부입니다.
 
 <div align="center">
-<img src="apps/web/public/assets/characters.webp" alt="샤이 캣, 크레이지 독, 코지 판다, 위스키 덕, 저스트 버니 다섯 캐릭터" width="640">
+<img src="https://simsim-friends.vercel.app/assets/characters.webp" alt="샤이 캣, 크레이지 독, 코지 판다, 위스키 덕, 저스트 버니 다섯 캐릭터" width="640">
 </div>
 
 ---
@@ -95,7 +95,7 @@ SimSim Friends는 그 사이를 채웁니다. 내가 내 캐릭터를 톡 누르
 앱을 켜면 캐릭터와 함께 이런 창이 열려요.
 
 <div align="center">
-<img src="apps/web/public/assets/team-window.webp" alt="방 목록이 열려 있는 SimSim Friends 창" width="420">
+<img src="https://simsim-friends.vercel.app/assets/team-window.webp" alt="방 목록이 열려 있는 SimSim Friends 창" width="420">
 </div>
 
 1. **이름을 정해요.** 방에서 다른 사람들에게 보일 이름이에요.
