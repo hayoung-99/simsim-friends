@@ -380,85 +380,29 @@ function checkOwnScriptsAllowed() {
   }
 }
 
-// ── 9. 어드민이 새어 나가지 않는가 ────────────────────
+// ── 9. 랜딩에 쓰지 않는 구멍이 열려 있지 않은가 ────────
 
 /**
- * 어드민은 검색에 잡히면 안 된다.
+ * 예전에는 이 앱 안에 운영자용 숫자판(`/admin`)이 함께 있어서, 그쪽만 CSP 를 넓히고
+ * 색인을 막았다. 2026-12 에 그 화면을 따로 떼어 낸 뒤로 이 앱은 랜딩뿐이다.
  *
- * 막는 일 자체는 DB 가 한다(집계 함수가 전부 `is_admin()` 을 확인한다). 여기서 보는 것은
- * **색인**이다. 한번 색인되면 지우는 데 시간이 걸리고, 그 사이 주소가 알려진다.
- *
- * 세 곳을 다 본다 — 응답 헤더 · 페이지의 메타 · `robots.txt`. 하나만으로도 대개 되지만,
- * 하나를 빠뜨렸다는 사실은 색인된 뒤에야 알게 된다. `robots.txt` 는 그룹이 둘이라
- * (`*` 와 이름을 부른 크롤러들) **양쪽 모두에** 적혀 있어야 한다.
+ * 그래서 보는 것은 둘이다. **그 주소가 정말 사라졌는가** — 떼어 낸 뒤에도 옛 라우트가
+ * 남아 있으면 지운 줄 알았던 화면이 공개 주소에 계속 떠 있게 된다. 그리고 **넓혀 두었던
+ * CSP 가 따라 남지 않았는가** — 랜딩은 인라인 스타일도 Supabase 도 쓰지 않으므로 열어
+ * 둘 이유가 없고, 열어 둔 곳은 나중에 누가 왜 열었는지 아무도 모르게 된다.
  */
-async function checkAdminHidden() {
-  const route = '/admin/'
-  const response = await fetch(ORIGIN + route)
-  if (!response.ok) {
-    fail(route, `서버가 ${response.status} 로 답했습니다`)
-    return
-  }
+async function checkNoAdmin() {
+  const response = await fetch(ORIGIN + '/admin/')
+  if (response.status !== 404) fail('/admin/', `떼어 낸 어드민 주소가 ${response.status} 로 답합니다 — 404 여야 합니다`)
 
-  const tag = response.headers.get('x-robots-tag') ?? ''
-  if (!/noindex/i.test(tag)) fail(route, `X-Robots-Tag 에 noindex 가 없습니다 (${tag || '없음'})`)
-
-  const html = await response.text()
-  const meta = html.match(/<meta name="robots" content="([^"]*)"/)?.[1] ?? ''
-  if (!/noindex/i.test(meta)) fail(route, `<meta name="robots"> 에 noindex 가 없습니다 (${meta || '없음'})`)
-
-  // Supabase 에 닿을 수 있어야 한다. 랜딩과 같은 CSP 를 쓰면 로그인부터 막힌다.
-  const csp = response.headers.get('content-security-policy') ?? ''
+  const csp = (await fetch(ORIGIN + '/')).headers.get('content-security-policy') ?? ''
   const directive = (name) =>
     csp.split(';').map((part) => part.trim()).find((part) => part.startsWith(name + ' '))
-
-  const connect = directive('connect-src')
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL && !connect?.includes(process.env.NEXT_PUBLIC_SUPABASE_URL)) {
-    fail(route, `CSP 의 connect-src 에 Supabase 주소가 없습니다 (${connect})`)
+  if (directive('style-src')?.includes("'unsafe-inline'")) {
+    fail('/', `랜딩의 style-src 가 인라인 스타일을 허용합니다 (${directive('style-src')})`)
   }
-
-  /*
-   * 숫자판의 막대는 높이와 너비를 인라인 `style` 로 준다. 이걸 막으면 화면이 통째로
-   * 깨지는 게 아니라 **그려지다 만다** — 막대는 min-height 인 2px 짜리 선이 되고 줄
-   * 채움은 값과 무관하게 같은 길이가 된다. 눈으로는 잘 안 걸리고 콘솔에만 남는다.
-   * 실제로 숫자판이 나간 뒤로 줄곧 그 상태였다.
-   *
-   * `style` **속성**에는 nonce 를 달 수 없고(nonce 는 `<style>`·`<link>` 전용) 값이
-   * 매번 달라져 해시도 못 쓰므로, 어드민에서는 `'unsafe-inline'` 이 유일한 길이다.
-   */
-  const adminStyle = directive('style-src')
-  if (!adminStyle?.includes("'unsafe-inline'")) {
-    fail(route, `CSP 가 숫자판의 인라인 스타일을 막습니다 — 막대가 안 그려집니다 (${adminStyle})`)
-  }
-
-  /*
-   * 그리고 그 구멍이 랜딩으로 새지 않았는지 본다. 랜딩은 인라인 스타일을 하나도 쓰지
-   * 않으므로 열어 둘 이유가 없고, 열어 둔 곳은 나중에 누가 왜 열었는지 아무도 모르게 된다.
-   */
-  const landingStyle = ((await fetch(ORIGIN + '/')).headers.get('content-security-policy') ?? '')
-    .split(';').map((part) => part.trim()).find((part) => part.startsWith('style-src '))
-  if (landingStyle?.includes("'unsafe-inline'")) {
-    fail('/', `랜딩의 style-src 까지 열려 있습니다 — 어드민에서만 열어야 합니다 (${landingStyle})`)
-  }
-
-  if (body('/sitemap.xml').includes('/admin')) fail('sitemap.xml', '어드민이 실려 있습니다')
-
-  /*
-   * 주석을 먼저 걷어낸다. 이 파일의 주석에 `User-agent: *` 라는 말이 그대로 들어 있어서,
-   * 그냥 읽으면 어느 그룹이 잘못됐는지 이름을 엉뚱하게 짚는다.
-   */
-  const robots = body('/robots.txt')
-    .split('\n')
-    .filter((line) => !line.trimStart().startsWith('#'))
-    .join('\n')
-
-  const groups = robots.split(/\n\s*\n/).filter((group) => /^user-agent:/im.test(group))
-  if (!groups.length) fail('robots.txt', 'User-agent 그룹이 하나도 없습니다')
-  for (const group of groups) {
-    if (!/^disallow:\s*\/admin/im.test(group)) {
-      const name = group.match(/^user-agent:\s*(\S+)/im)?.[1] ?? '?'
-      fail('robots.txt', `"${name}" 그룹에 Disallow: /admin/ 이 없습니다`)
-    }
+  if (/supabase/i.test(directive('connect-src') ?? '')) {
+    fail('/', `랜딩의 connect-src 에 Supabase 가 있습니다 (${directive('connect-src')})`)
   }
 }
 
@@ -483,7 +427,7 @@ async function main() {
     checkLanguageLinks()
     checkSitemap()
     checkOwnScriptsAllowed()
-    await checkAdminHidden()
+    await checkNoAdmin()
     await checkScriptBudget()
   } finally {
     server.kill()
@@ -497,7 +441,7 @@ async function main() {
   }
 
   console.log(
-    '랜딩페이지 이상 없음 (파일 참조 · 주소 일치 · 구조화 데이터 · hreflang · sitemap · CSP · JS 예산 · 어드민 숨김 · vercel.json)',
+    '랜딩페이지 이상 없음 (파일 참조 · 주소 일치 · 구조화 데이터 · hreflang · sitemap · CSP · JS 예산 · 어드민 없음 · vercel.json)',
   )
 }
 

@@ -15,11 +15,6 @@
     "apps/web/components",
     "apps/web/lib",
     "apps/web/middleware.ts",
-    "apps/web/next.config.ts",
-    "apps/admin/app",
-    "apps/admin/components",
-    "apps/admin/lib",
-    "apps/admin/middleware.ts",
-    "apps/admin/next.config.ts"
+    "apps/web/next.config.ts"
   ]
 }

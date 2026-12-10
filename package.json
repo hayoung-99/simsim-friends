@@ -19,8 +19,6 @@
   "scripts": {
     "build": "npm run build -w simsim-friends && npm run build -w @simsim-friends/web",
     "build:web": "npm run build -w @simsim-friends/web",
-    "build:admin": "npm run build -w @simsim-friends/admin",
-    "check:admin": "npm run build:admin && npm run check -w @simsim-friends/admin",
     "test": "npm run test -w simsim-friends",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware",

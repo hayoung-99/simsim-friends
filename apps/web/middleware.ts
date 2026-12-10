@@ -28,45 +28,14 @@ import type { NextRequest } from 'next/server'
  * 들어오는 바깥 값이 하나도 없다는 점도 근거다 — 문구도 구조화 데이터도 전부 빌드
  * 때 정해진 상수라, 인라인을 허용한다고 해서 새로 열리는 구멍이 없다.
  *
- * **어드민(`/admin`)이 생기면 그때는 이야기가 다르다.** 그쪽은 어차피 요청마다 그려야
- * 하므로 nonce 가 제값을 한다. 그때 이 함수에서 경로를 보고 갈라 주면 된다.
- *
  * 나머지 지시는 그대로 좁게 남는다 — `default-src 'none'` 에서 시작해서 필요한 것만
  * 하나씩 연다.
  */
-export function middleware(request: NextRequest) {
-  const isAdmin = request.nextUrl.pathname.startsWith('/admin')
-
-  /*
-   * 어드민은 Supabase 와 이야기해야 한다. 랜딩에는 그 구멍을 내지 않는다 — 열어 둘 이유가
-   * 없는 곳을 열어 두면 나중에 누가 열었는지 아무도 모르게 된다.
-   *
-   * 주소가 없으면 아무것도 더하지 않는다. 그러면 어드민은 "설정이 필요합니다" 화면만
-   * 뜨고, 랜딩은 어차피 영향이 없다.
-   */
-  const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL
+export function middleware(_request: NextRequest) {
+  // 랜딩은 Supabase 와 이야기하지 않는다. 열어 둘 이유가 없는 곳은 열지 않는다.
   const connect = ['https://api.github.com']
-  if (isAdmin && supabaseOrigin) connect.push(supabaseOrigin, supabaseOrigin.replace(/^https/, 'wss'))
   // Turbopack 개발 서버가 청크 실행을 이 소켓과 맞추므로, 막히면 초기 렌더까지 늦어진다.
   if (process.env.NODE_ENV !== 'production') connect.push('ws://localhost:*')
-
-  /*
-   * 어드민의 막대 그래프는 높이와 너비를 인라인 `style` 로 준다. 그래서 어드민에서만
-   * `style-src` 를 연다.
-   *
-   * **다른 길이 없어서다.** nonce 는 `<style>`·`<link>` 에만 붙고 `style` **속성**에는
-   * 붙지 않는다. `'unsafe-hashes'` 로 속성을 허용하는 길이 있지만 값마다 해시가
-   * 하나씩 필요한데, 여기 값은 그날그날의 숫자에서 나오므로 미리 적어 둘 수가 없다.
-   *
-   * 실제로 이걸 몰라서 **숫자판이 나간 뒤로 줄곧 그래프가 안 그려지고 있었다** —
-   * 막대는 전부 `min-height` 인 2px 짜리 선이 되고 줄 채움은 값과 무관하게 같은
-   * 길이가 됐다. 화면이 통째로 깨지는 게 아니라 *그려지다 만* 모양이라 눈으로는
-   * 잘 안 걸리고, 콘솔에만 남는다. `script-src` 때와 똑같은 일이 한 번 더 일어났다.
-   *
-   * 랜딩에는 열지 않는다. 랜딩은 인라인 스타일을 하나도 쓰지 않는다.
-   */
-  const style = ["'self'"]
-  if (isAdmin) style.push("'unsafe-inline'")
 
   /*
    * `next dev`(Turbopack)는 클라이언트 컴포넌트 청크를 eval() 로 실행한다. `unsafe-eval`
@@ -85,10 +54,11 @@ export function middleware(request: NextRequest) {
     "media-src 'self'",
     // 제목 글꼴(Jua). `next/font` 가 빌드 때 받아 우리 도메인에서 내보낸다 (`lib/fonts.ts`)
     "font-src 'self'",
-    `style-src ${style.join(' ')}`,
+    // 랜딩은 인라인 스타일을 하나도 쓰지 않는다
+    "style-src 'self'",
     // 구워 둔 HTML 안의 인라인 스크립트(Next 의 RSC 페이로드)를 허용한다. 위 주석 참고.
     `script-src ${script.join(' ')}`,
-    // 받기 버튼이 최신 릴리스를 물어보는 곳 (어드민에서는 Supabase 도)
+    // 받기 버튼이 최신 릴리스를 물어보는 곳
     `connect-src ${connect.join(' ')}`,
     "base-uri 'none'",
     "form-action 'none'",
@@ -99,14 +69,6 @@ export function middleware(request: NextRequest) {
   response.headers.set('Content-Security-Policy', csp)
   response.headers.set('X-Content-Type-Options', 'nosniff')
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
-
-  /*
-   * 어드민은 검색에 잡히지 않는다. 페이지의 메타와 `robots.txt` 에도 같은 뜻을 적어
-   * 두었다 — 셋 중 하나만으로도 대개 되지만, 빠뜨렸을 때 조용히 색인되는 쪽이 되돌리기
-   * 어렵다. 헤더는 그중 크롤러가 가장 확실하게 보는 자리다.
-   */
-  if (isAdmin) response.headers.set('X-Robots-Tag', 'noindex, nofollow')
-
   return response
 }
 
