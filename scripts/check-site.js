@@ -49,6 +49,12 @@ function startServer() {
   const server = spawn('npx', ['next', 'start', '--port', String(PORT)], {
     cwd: WEB,
     stdio: 'ignore',
+    /*
+     * 방문자 카운터의 Supabase 값을 일부러 비워서 띄운다. 이 점검이 실제 숫자를 올리면
+     * 안 되고, 값이 없을 때 조용히 물러나는지가 바로 봐야 할 것이기 때문이다.
+     * Next 는 이미 있는 환경변수를 `.env*` 로 덮어쓰지 않으므로 빈 값이 그대로 남는다.
+     */
+    env: { ...process.env, SUPABASE_URL: '', SUPABASE_ANON_KEY: '' },
   })
   return server
 }
@@ -388,8 +394,10 @@ function checkOwnScriptsAllowed() {
  *
  * 그래서 보는 것은 둘이다. **그 주소가 정말 사라졌는가** — 떼어 낸 뒤에도 옛 라우트가
  * 남아 있으면 지운 줄 알았던 화면이 공개 주소에 계속 떠 있게 된다. 그리고 **넓혀 두었던
- * CSP 가 따라 남지 않았는가** — 랜딩은 인라인 스타일도 Supabase 도 쓰지 않으므로 열어
- * 둘 이유가 없고, 열어 둔 곳은 나중에 누가 왜 열었는지 아무도 모르게 된다.
+ * CSP 가 따라 남지 않았는가** — 랜딩은 인라인 스타일을 쓰지 않고, 브라우저가 Supabase 와
+ * 이야기하지도 않으므로 열어 둘 이유가 없다. 열어 둔 곳은 나중에 누가 왜 열었는지
+ * 아무도 모르게 된다. (방문자 카운터가 Supabase 를 쓰지만 우리 서버가 대신 묻는다 —
+ * 아래 10번. 그래서 이 검사는 카운터가 생긴 뒤에도 그대로 참이어야 한다.)
  */
 async function checkNoAdmin() {
   const response = await fetch(ORIGIN + '/admin/')
@@ -403,6 +411,38 @@ async function checkNoAdmin() {
   }
   if (/supabase/i.test(directive('connect-src') ?? '')) {
     fail('/', `랜딩의 connect-src 에 Supabase 가 있습니다 (${directive('connect-src')})`)
+  }
+}
+
+// ── 10. 방문자 카운터가 조용히 물러날 줄 아는가 ───────
+
+/**
+ * 머리줄의 TODAY · TOTAL 은 페이지가 열린 뒤 `/api/visits/` 를 불러 채운다.
+ *
+ * 여기서 보는 것은 셋이다. 셋 다 **틀려도 화면은 멀쩡해 보이는** 종류라 기계가 봐야 한다.
+ *
+ * - **Supabase 값이 없을 때 503 인가.** 500 이 나면 Vercel 로그가 오류로 덮이고, 200 이
+ *   나면 어딘가의 진짜 숫자를 올린 것이다. 이 점검은 값을 비워서 서버를 띄운다.
+ * - **`no-store` 인가.** 중간 어디서든 캐시되면 모두가 같은 숫자를 보고 방문도 안 센다.
+ * - **랜딩 CSP 의 `connect-src` 가 우리 서버(`'self'`)를 여는가.** 빠지면 브라우저가 요청을
+ *   막고, 카운터는 실패하면 숨도록 만들어 두었으니 **아무도 모른 채 숫자가 사라진다.**
+ */
+async function checkVisitsApi() {
+  const route = '/api/visits/'
+  const response = await fetch(ORIGIN + route, { method: 'POST' })
+  if (response.status !== 503) {
+    fail(route, `Supabase 값 없이 띄웠는데 ${response.status} 로 답합니다 — 503 이어야 카운터가 조용히 숨습니다`)
+  }
+  if (!/no-store/.test(response.headers.get('cache-control') ?? '')) {
+    fail(route, `캐시를 막지 않습니다 (Cache-Control: ${response.headers.get('cache-control')})`)
+  }
+
+  for (const page of PAGES) {
+    const csp = headers.get(page)?.get('content-security-policy') ?? ''
+    const connect = csp.split(';').map((part) => part.trim()).find((part) => part.startsWith('connect-src '))
+    if (!connect?.split(/\s+/).includes("'self'")) {
+      fail(page, `connect-src 가 우리 서버를 열지 않아 방문자 카운터가 막힙니다 (${connect ?? '없음'})`)
+    }
   }
 }
 
@@ -428,6 +468,7 @@ async function main() {
     checkSitemap()
     checkOwnScriptsAllowed()
     await checkNoAdmin()
+    await checkVisitsApi()
     await checkScriptBudget()
   } finally {
     server.kill()
@@ -441,7 +482,7 @@ async function main() {
   }
 
   console.log(
-    '랜딩페이지 이상 없음 (파일 참조 · 주소 일치 · 구조화 데이터 · hreflang · sitemap · CSP · JS 예산 · 어드민 없음 · vercel.json)',
+    '랜딩페이지 이상 없음 (파일 참조 · 주소 일치 · 구조화 데이터 · hreflang · sitemap · CSP · JS 예산 · 어드민 없음 · 방문자 카운터 · vercel.json)',
   )
 }
 

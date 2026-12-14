@@ -207,6 +207,10 @@ export const en: Copy = {
     sendToComputer: 'Send to my computer',
   },
 
+  visits: {
+    label: '{today} visits today, {total} visits in total',
+  },
+
   app: {
     description:
       "A desktop app that puts a 3D animal friend on your screen. Tap your own character and your teammates' characters dance on theirs.",

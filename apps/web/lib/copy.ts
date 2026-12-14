@@ -202,6 +202,13 @@ export interface Copy {
     sendToComputer: string
   }
 
+  /**
+   * 머리줄의 방문자 카운터. 눈에 보이는 `TODAY` · `TOTAL` 은 두 언어 모두 영문 그대로라
+   * 사전에 두지 않는다. 여기 있는 것은 화면 읽기가 대신 읽을 문장 하나다.
+   * `{today}` · `{total}` 자리에 숫자가 들어간다 — 사람 수가 아니라 **열린 횟수**다.
+   */
+  visits: { label: string }
+
   /** 구조화 데이터가 앱을 설명할 때 쓰는 말 (SoftwareApplication) */
   app: {
     description: string

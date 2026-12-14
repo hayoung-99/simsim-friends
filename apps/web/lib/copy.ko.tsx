@@ -204,6 +204,10 @@ export const ko: Copy = {
     sendToComputer: '내 컴퓨터로 보내기',
   },
 
+  visits: {
+    label: '오늘 방문 {today}회, 전체 방문 {total}회',
+  },
+
   app: {
     description:
       '바탕화면에 3D 동물 친구를 띄우고, 내 캐릭터를 누르면 멤버들 화면에서 캐릭터가 춤추는 데스크톱 앱이에요.',
