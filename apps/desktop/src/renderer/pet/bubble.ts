@@ -28,15 +28,31 @@ export function createBubble(element: HTMLElement): Bubble {
   let anchor: BubbleAnchor = { centerX: 0, top: 0 }
   let lift = 0
   let scale = 1
+  /** 실제로 씌운 배율. 창보다 넓으면 `scale` 보다 작아진다 */
+  let shown = 1
 
   /** 실제 크기를 재서 창 밖으로 나가지 않도록 자리를 잡는다 */
   function apply() {
-    // offsetWidth/Height 는 확대·축소 전 크기라 눈에 보이는 크기로 환산해서 쓴다
-    const width = element.offsetWidth * scale
-    const height = element.offsetHeight * scale
+    // offsetWidth/Height 는 확대·축소 전 크기라 눈에 보이는 크기로 환산해서 쓴다.
+    //
+    // 창보다 넓으면 들어갈 만큼 더 줄인다. 캐릭터를 가장 작게 하면 창이 70px 남짓인데,
+    // 배율에는 글씨가 읽히도록 하한(`pet.ts` 의 BUBBLE_SCALE_RANGE)이 있어서
+    // "NUDGE NUDGE!" 나 설정에서 길게 바꾼 문구는 창보다 넓어진다. 그대로 두면 아래
+    // 좌우 밀어 넣기가 오른쪽 끝을 맞추느라 넘친 만큼 왼쪽이 통째로 잘린다.
+    // 읽기 힘들 만큼 작아지는 것이 잘린 글자보다는 낫다.
+    const room = window.innerWidth - EDGE * 2
+    const natural = element.offsetWidth * scale
+    const next = natural > room && natural > 0 ? scale * (room / natural) : scale
+    if (next !== shown) {
+      shown = next
+      element.style.setProperty('--bubble-scale', String(next))
+    }
+
+    const width = element.offsetWidth * shown
+    const height = element.offsetHeight * shown
 
     // transform: translate(-50%, -100%) 이므로 top 은 말풍선의 아래쪽 꼭짓점이다
-    const top = Math.max(height + EDGE, anchor.top - GAP * scale - lift)
+    const top = Math.max(height + EDGE, anchor.top - GAP * shown - lift)
     const half = width / 2
     const centerX = Math.min(
       Math.max(anchor.centerX, half + EDGE),
@@ -81,8 +97,7 @@ export function createBubble(element: HTMLElement): Bubble {
   function setScale(next: number) {
     if (next === scale) return
     scale = next
-    element.style.setProperty('--bubble-scale', String(next))
-    apply()
+    apply() // 창에 맞춘 실제 배율(`--bubble-scale`)은 apply 가 정한다
   }
 
   return { show, placeAbove, setLift, setScale }
