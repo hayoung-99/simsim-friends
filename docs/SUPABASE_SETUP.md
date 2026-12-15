@@ -121,7 +121,7 @@ SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 npm start
 ```
 
-앱이 켜지고 팀 창에서 팀을 만들었을 때 6자리 초대코드가 나오면 연결 성공입니다.
+앱이 켜지고 팀 창에서 팀을 만들었을 때 8자리 초대코드가 나오면 연결 성공입니다.
 Supabase 대시보드의 **Table Editor → teams** 에서도 방금 만든 팀이 보입니다.
 
 ---
