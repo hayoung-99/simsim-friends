@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/hayoung-99/simsim-friends/compare/v0.12.0...v0.12.1) (2026-12-15)
+
+
+### 고친 것
+
+* **desktop:** shrink the tap bubble to fit narrow pet windows ([#4](https://github.com/hayoung-99/simsim-friends/issues/4)) ([ceb6823](https://github.com/hayoung-99/simsim-friends/commit/ceb68238438bead1001a3ce58181a1f1d5d1d2cb))
+
 ## 0.12.0 (2026-12-10)
 
 
