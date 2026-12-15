@@ -3,11 +3,12 @@ import type { Copy, DownloadRow } from '../lib/copy'
 import type { ReleaseEntry } from '../lib/releases'
 import { SiteFooter } from './SiteFooter'
 import { SiteHeader } from './SiteHeader'
+import { VisitCounter } from './VisitCounter'
 
 /**
  * `/download`(영어는 `/en/download`) — 버전 히스토리로 받는 화면.
  *
- * **자바스크립트가 없다.** 파일 주소·크기·버전은 서버(`app/download/page.tsx`)가
+ * **자바스크립트는 방문자 세기(`VisitCounter`)뿐이다.** 파일 주소·크기·버전은 서버(`app/download/page.tsx`)가
  * 요청을 받을 때 깃허브에서 가져와 이미 굳혀서 내보낸다. 옛 버전을 펼치고 접는
  * 것도 `<details>` 하나로 돈다 — 랜딩의 히어로 받기 단추처럼 브라우저에서 다시
  * 추측할 것이 없다(그건 "지금 이 컴퓨터에 맞는 것"을 골라야 해서 다르다).
@@ -35,6 +36,8 @@ function Chrome({
         {children}
       </main>
       <SiteFooter copy={copy} />
+      {/* 세기만 한다 — `strings` 를 안 넘기면 아무것도 그리지 않는다. README 나 공유된 링크로 여기 바로 오는 사람도 방문이다 */}
+      <VisitCounter />
     </>
   )
 }

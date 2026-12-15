@@ -49,6 +49,12 @@ function startServer() {
   const server = spawn('npx', ['next', 'start', '--port', String(PORT)], {
     cwd: WEB,
     stdio: 'ignore',
+    /*
+     * 방문자 카운터의 Supabase 값을 일부러 비워서 띄운다. 이 점검이 실제 숫자를 올리면
+     * 안 되고, 값이 없을 때 조용히 물러나는지가 바로 봐야 할 것이기 때문이다.
+     * Next 는 이미 있는 환경변수를 `.env*` 로 덮어쓰지 않으므로 빈 값이 그대로 남는다.
+     */
+    env: { ...process.env, SUPABASE_URL: '', SUPABASE_ANON_KEY: '' },
   })
   return server
 }
@@ -86,8 +92,8 @@ async function fetchAll() {
  * 링크를 공유했을 때 미리보기가 통째로 안 뜬다.
  *
  * **스타일시트 안까지 본다.** CSS 배경으로 거는 그림은 `<img>` 가 아니라서, HTML 만
- * 훑으면 이름이 어긋나도 아무 데도 걸리지 않는다. 지금 랜딩에는 그런 그림이 없지만
- * (예전의 빼꼼 캐릭터가 그랬다), 새로 생기는 날 조용히 빠지지 않도록 그대로 둔다.
+ * 훑으면 이름이 어긋나도 아무 데도 걸리지 않는다. 지금 랜딩이 그렇다 — 미니룸의 스프라이트 시트
+ * 두 장(`sprite-cat-poke.webp` · `sprite-dog-dance.webp`)이 CSS 배경으로만 걸려 있다.
  */
 async function checkLocalFiles() {
   for (const page of PAGES) {
@@ -241,7 +247,8 @@ function checkSitemap() {
 /**
  * Next 로 옮기면서 자바스크립트가 늘어난 것은 알고 받아들인 대가다 — 예전 랜딩은
  * 12KB 였고 지금은 **gzip 170KB 안팎**이다. 다만 **모르는 새 더 늘어나는 것**은 막는다.
- * 랜딩 본문에 `'use client'` 를 하나 들이면 그 순간 이 숫자가 뛴다.
+ * 랜딩 본문은 서버 컴포넌트이고 손에 반응하는 두 칸만 섬으로 두었다(`MiniRoomDemo` ·
+ * `SignalPicker`). 섬을 늘리면 이 숫자가 뛴다.
  *
  * 재는 기준은 **gzip** 이다. 그것이 실제로 오가는 양이고, 압축 전 크기로 재면
  * 큰 숫자에 놀라 잘못된 판단을 하게 된다.
@@ -263,6 +270,7 @@ async function checkScriptBudget() {
     }
 
     const kb = Math.round(total / 1024)
+    console.log(`  자바스크립트 ${page} ${kb}KB gzip (한도 ${JS_BUDGET_KB}KB)`)
     if (kb > JS_BUDGET_KB) {
       fail(page, `자바스크립트가 ${kb}KB 입니다 (한도 ${JS_BUDGET_KB}KB)`)
     }
@@ -388,8 +396,10 @@ function checkOwnScriptsAllowed() {
  *
  * 그래서 보는 것은 둘이다. **그 주소가 정말 사라졌는가** — 떼어 낸 뒤에도 옛 라우트가
  * 남아 있으면 지운 줄 알았던 화면이 공개 주소에 계속 떠 있게 된다. 그리고 **넓혀 두었던
- * CSP 가 따라 남지 않았는가** — 랜딩은 인라인 스타일도 Supabase 도 쓰지 않으므로 열어
- * 둘 이유가 없고, 열어 둔 곳은 나중에 누가 왜 열었는지 아무도 모르게 된다.
+ * CSP 가 따라 남지 않았는가** — 랜딩은 인라인 스타일을 쓰지 않고, 브라우저가 Supabase 와
+ * 이야기하지도 않으므로 열어 둘 이유가 없다. 열어 둔 곳은 나중에 누가 왜 열었는지
+ * 아무도 모르게 된다. (방문자 카운터가 Supabase 를 쓰지만 우리 서버가 대신 묻는다 —
+ * 아래 10번. 그래서 이 검사는 카운터가 생긴 뒤에도 그대로 참이어야 한다.)
  */
 async function checkNoAdmin() {
   const response = await fetch(ORIGIN + '/admin/')
@@ -403,6 +413,86 @@ async function checkNoAdmin() {
   }
   if (/supabase/i.test(directive('connect-src') ?? '')) {
     fail('/', `랜딩의 connect-src 에 Supabase 가 있습니다 (${directive('connect-src')})`)
+  }
+}
+
+// ── 10. 방문자 카운터가 조용히 물러날 줄 아는가 ───────
+
+/**
+ * 머리줄의 TODAY · TOTAL 은 페이지가 열린 뒤 `/api/visits/` 를 불러 채운다.
+ *
+ * 여기서 보는 것은 셋이다. 셋 다 **틀려도 화면은 멀쩡해 보이는** 종류라 기계가 봐야 한다.
+ *
+ * - **Supabase 값이 없을 때 503 인가.** 500 이 나면 Vercel 로그가 오류로 덮이고, 200 이
+ *   나면 어딘가의 진짜 숫자를 올린 것이다. 이 점검은 값을 비워서 서버를 띄운다.
+ * - **`no-store` 인가.** 중간 어디서든 캐시되면 모두가 같은 숫자를 보고 방문도 안 센다.
+ * - **랜딩 CSP 의 `connect-src` 가 우리 서버(`'self'`)를 여는가.** 빠지면 브라우저가 요청을
+ *   막고, 카운터는 실패하면 숨도록 만들어 두었으니 **아무도 모른 채 숫자가 사라진다.**
+ */
+async function checkVisitsApi() {
+  const route = '/api/visits/'
+  const response = await fetch(ORIGIN + route, { method: 'POST' })
+  if (response.status !== 503) {
+    fail(route, `Supabase 값 없이 띄웠는데 ${response.status} 로 답합니다 — 503 이어야 카운터가 조용히 숨습니다`)
+  }
+  if (!/no-store/.test(response.headers.get('cache-control') ?? '')) {
+    fail(route, `캐시를 막지 않습니다 (Cache-Control: ${response.headers.get('cache-control')})`)
+  }
+
+  for (const page of PAGES) {
+    const csp = headers.get(page)?.get('content-security-policy') ?? ''
+    const connect = csp.split(';').map((part) => part.trim()).find((part) => part.startsWith('connect-src '))
+    if (!connect?.split(/\s+/).includes("'self'")) {
+      fail(page, `connect-src 가 우리 서버를 열지 않아 방문자 카운터가 막힙니다 (${connect ?? '없음'})`)
+    }
+  }
+}
+
+// ── 11. 인라인 스타일이 남지 않았는가 ─────────────────
+
+/**
+ * CSP 가 `style-src 'self'` 라서 HTML 의 `style="…"` 속성은 브라우저가 **오류 없이 무시한다.**
+ * 시안(디자인 캔버스)이 거의 전부 인라인 스타일이라, 옮기다 하나만 남겨도 화면의 그 자리만 조용히
+ * 안 칠해진다 — React 의 `style` prop 도 서버가 같은 속성으로 내보내므로 같다.
+ *
+ * `<style>` 태그와 `style` 이라는 낱말은 걸리지 않게, 속성 모양(`\sstyle="`)만 본다.
+ */
+function checkNoInlineStyle() {
+  for (const page of PAGES) {
+    const found = body(page).match(/\sstyle="[^"]*"/g)
+    if (found) {
+      fail(page, `인라인 style 속성이 ${found.length}개 남았습니다 — CSP 가 style-src 'self' 라 브라우저가 조용히 버립니다 (시안의 인라인 스타일을 옮기다 남긴 것) → ${found[0]}`)
+    }
+  }
+}
+
+// ── 12. 글꼴이 섞이지 않았는가 ────────────────────────
+
+/**
+ * 랜딩(Galmuri11)과 받기 페이지(학교안심 · Pretendard)의 글꼴이 서로 새지 않는지.
+ *
+ * `pixelFont` 는 `Landing.tsx` 만 불러서 미리 받기 링크가 랜딩에만 달린다. 받기 페이지에 그것이 붙으면
+ * 그 페이지를 여는 모든 사람이 163KB 를 헛받는다 — 화면은 멀쩡해서 아무도 모른다.
+ */
+function checkFontPreload() {
+  /*
+   * `next/font` 가 내는 파일 이름은 해시라 글꼴 이름으로 가를 수 없다. 대신 **미리 받는 글꼴이 있는가**
+   * 로 본다 — 받기 페이지의 글꼴(학교안심은 `preload: false`, Pretendard 는 CSS)은 미리 받지 않으므로,
+   * 거기 미리 받기가 하나라도 있으면 새 랜딩의 글꼴이 샌 것이다.
+   */
+  const preloaded = (page) =>
+    [...body(page).matchAll(/<link[^>]+rel="preload"[^>]*>/g)]
+      .map((match) => match[0])
+      .filter((tag) => /as="font"/.test(tag))
+  for (const page of ['/', '/en/']) {
+    if (preloaded(page).length === 0) {
+      fail(page, 'Galmuri 글꼴 미리 받기(<link rel="preload" as="font">)가 없습니다 — 본문까지 칠하는 글꼴이라 첫 화면이 기다립니다')
+    }
+  }
+  for (const page of ['/download/', '/en/download/']) {
+    if (preloaded(page).length > 0) {
+      fail(page, '받기 페이지가 글꼴을 미리 받습니다 — 새 랜딩 글꼴(Galmuri)이 샌 것입니다. 163KB 를 헛받습니다 (pixelFont 는 Landing 만 불러야 합니다)')
+    }
   }
 }
 
@@ -427,7 +517,10 @@ async function main() {
     checkLanguageLinks()
     checkSitemap()
     checkOwnScriptsAllowed()
+    checkNoInlineStyle()
+    checkFontPreload()
     await checkNoAdmin()
+    await checkVisitsApi()
     await checkScriptBudget()
   } finally {
     server.kill()
@@ -441,7 +534,7 @@ async function main() {
   }
 
   console.log(
-    '랜딩페이지 이상 없음 (파일 참조 · 주소 일치 · 구조화 데이터 · hreflang · sitemap · CSP · JS 예산 · 어드민 없음 · vercel.json)',
+    '랜딩페이지 이상 없음 (파일 참조 · 주소 일치 · 구조화 데이터 · hreflang · sitemap · CSP · JS 예산 · 어드민 없음 · 방문자 카운터 · 인라인 스타일 없음 · 글꼴 미리 받기 · vercel.json)',
   )
 }
 
