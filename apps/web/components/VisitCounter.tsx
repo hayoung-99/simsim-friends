@@ -15,9 +15,10 @@ import { VISITS_PATH, parseVisitCounts, type VisitCounts } from '../lib/visits'
  * `strings` 없이 부르면 **세기만 하고 아무것도 그리지 않는다.** `/download` 가 그렇게
  * 쓸 자리다 — 거기 들어온 사람도 방문으로 세지만 숫자는 랜딩에만 보인다.
  *
- * **아직 어디에도 달려 있지 않다** (2026-12). 미니룸 시안을 새 랜딩으로 만들 때 그 머리줄에
- * 단다. 모양(`visit-counter` · `visit-sep` · `visually-hidden` 클래스)도 그때 새 랜딩의
- * 스타일로 칠한다. 정해 둔 것은 기획서 "새 랜딩의 방문자 카운터" 에 있다.
+ * 달린 곳은 둘이다 — 랜딩 머리줄(`Landing.tsx`, `strings` 를 넘겨 숫자를 보인다)과 받기 페이지
+ * (`DownloadPage.tsx`, 세기만 한다). 모양(`visit-counter` · `visit-sep` · `visually-hidden` 클래스)은
+ * 랜딩의 `miniroom.css` 에만 있다 — 받기 페이지는 아무것도 그리지 않으므로 `classic.css` 에는 필요 없다.
+ * 정해 둔 것은 기획서 "새 랜딩의 방문자 카운터" 에 있다.
  */
 
 /**

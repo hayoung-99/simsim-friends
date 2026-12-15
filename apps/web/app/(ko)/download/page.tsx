@@ -1,3 +1,5 @@
+import '../../classic.css'
+import '../../pretendard.css'
 import { DownloadMobileGate, DownloadPage } from '../../../components/DownloadPage'
 import { isMobileRequest } from '../../../lib/device'
 import { ko } from '../../../lib/copy.ko'

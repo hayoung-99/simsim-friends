@@ -5,8 +5,9 @@
  * 예전에는 `site/index.html` 과 `site/en/index.html` 두 벌이 통째로 따로 있어서,
  * 한쪽만 고치면 조용히 어긋났다.
  *
- * 문장 안에 굵은 글씨가 들어가는 곳(설치 안내·힌트)은 `ReactNode` 로 둔다.
- * 자리표시자를 만들어 끼워 넣는 것보다 사전에 그대로 적는 편이 읽기 쉽다.
+ * 문장 안에 굵은 글씨가 들어가는 설치 안내는 `Step` 조각으로 둔다. 줄바꿈이 필요한 곳은 문장에
+ * `\n` 을 적고 `components/Lines.tsx` 가 `<br>` 로 바꾼다 — 구조화 데이터가 맨 문장으로도
+ * 쓰는 곳은 `ReactNode` 대신 문자열이어야 하기 때문이다.
  */
 
 import type { ReactNode } from 'react'
@@ -44,10 +45,10 @@ export interface Question {
   answer: string
 }
 
-/** 몸짓 다섯 가지. 그림 파일 이름(`signal-*.webp`)과 CSS 가 이 열쇠를 함께 쓴다. */
+/** 몸짓 다섯 가지. 그림 파일 이름(`miniroom/signal-*.webp`)이 이 열쇠를 쓴다. */
 export type SignalId = 'poke' | 'hop' | 'wave' | 'heart' | 'sulk'
 
-/** 다섯 친구. 그림 파일 이름(`friend-*.webp`)이 이 열쇠를 쓴다. */
+/** 다섯 친구. 그림 파일 이름(`miniroom/still-*.webp` · `shelf-*.webp`)이 이 열쇠를 쓴다. */
 export type FriendId = 'cat' | 'dog' | 'panda' | 'duck' | 'bunny'
 
 export interface Copy {
@@ -56,58 +57,73 @@ export interface Copy {
   other: { href: string; lang: Locale; short: string; long: string }
 
   skipToContent: string
-  /** 윗줄 내비. `download` 는 `/download` 로 가는 단추이자 맨 끝 받기 칸의 단추 글자다 */
-  nav: { signals: string; friends: string; start: string; download: string }
+
+  /**
+   * 미니홈피 메뉴. 탭 다섯은 데스크톱에서 틀 오른쪽 밖에 세로로, 태블릿 · 모바일에서 틀 맨 위에 가로로
+   * 서는 **한 벌**이다. `download` 는 머리줄 단추 · 탭이 함께 쓰는 말이고, 둘 다 받기 페이지 · `#download`
+   * 칸으로 간다.
+   */
+  nav: {
+    tabsLabel: string
+    room: string
+    signals: string
+    friends: string
+    start: string
+    download: string
+  }
+
+  /** 왼쪽 프로필 칸의 그림 설명. 옆의 노란 인사 표시는 마크업의 SVG 라 글이 없다 */
+  profile: { alt: string }
 
   hero: {
-    /**
-     * 제목은 두 줄이다 — 앞줄과 뒷줄. 뒷줄에서 꿀색으로 칠할 낱말은 `<em>` 으로 감싼다.
-     * 한때 강조를 끝에 하나만 붙일 수 있었는데, "톡 하면 톡" 처럼 주고받는 두 낱말을 함께
-     * 칠하려고 뒷줄을 통째로 받게 했다.
-     */
+    /** 제목은 두 줄이다 — 작은 줄과 큰 줄. 큰 줄은 `emphasis`(강조색) + `tail` 로 이어진다 */
     lead: string
-    tail: ReactNode
-    /** 제목 아래 설명. 문장마다 줄을 바꾼다 (`<br />`) */
-    sub: ReactNode
-    /** 히어로의 받기 단추. `DownloadButtons` 가 OS 에 맞춰 바꿔 단다 */
+    emphasis: string
+    tail: string
+    /** 제목 아래 한 줄 */
+    sub: string
+    /** 점 목록 네 줄 */
+    points: string[]
+    /** 받기 상자의 첫 줄 */
+    freeNote: string
+    /** 히어로의 받기 단추. `DownloadButtons` 가 OS 에 맞춰 바꿔 단다. 마지막 칸의 단추도 이 말을 쓴다 */
     download: string
-    /** 받기 옆 두 번째 단추 — 시작하는 법으로 내려간다 */
-    howTo: string
     /**
-     * 받기 버튼 바로 아래 한 줄. 처음 열 때 경고가 뜬다는 것을 **누르기 전에** 알려 준다.
-     *
-     * 받기 버튼은 파일을 내려받고 **페이지를 떠나므로**, 넘기는 법이 아래에 있다는
-     * 사실 자체를 여기서 알려 주지 않으면 아무도 다시 찾아오지 않는다.
+     * 받기 단추 아래 한 줄. 처음 열 때 경고가 뜬다는 것을 **누르기 전에** 알려 준다 — 받기 단추는 파일을
+     * 내려받고 페이지를 떠나므로, 넘기는 법이 아래에 있다는 사실을 여기서 알리지 않으면 아무도 다시
+     * 찾아오지 않는다. (둘이 함께 받아야 시작된다는 경고는 두지 않는다 — 기획서 "미니룸 랜딩")
      */
     warns: string
     warnsLink: string
-    /**
-     * 그 아래 한 줄. **혼자서는 시작되지 않는다는 것**을 받기 전에 알린다 — 방이 없으면
-     * 캐릭터도 뜨지 않기 때문이다(기획서 "방이 없으면 캐릭터도 없다").
-     */
-    note: string
   }
 
-  /**
-   * 히어로 오른쪽의 데모 영상. 영상 속 글씨(화면 이름 · 보낸 사람)는 구워져 있어서
-   * 여기가 아니라 `apps/desktop/src/renderer/demo-video/demo-video.ts` 의 `TEXT` 에 있다.
-   */
-  demo: {
-    /** 영상과, 움직임을 줄인 사람에게 대신 보여 주는 한 장의 설명. 낭독기가 읽는다 */
-    label: string
+  /** 미니룸 칸. 두 화면의 이름표는 "방" 이 아니라 "화면" 이다 — 기획서 낱말 표 */
+  room: {
+    heading: string
+    howTo: string
+    mine: string
+    friend: string
+    /** 말풍선. 아직 안 눌렀을 때만 뜬다 */
+    hint: string
+    /** 고양이 단추의 `aria-label` */
+    pokeLabel: string
+    /** 친구 화면에 뜨는 칩이자 낭독기에 알리는 문장 */
+    chip: string
+    /** 칸 아래 동그라미 다섯 줄의 이름 */
+    lineupLabel: string
   }
 
-  /** 말 걸기엔 시시하고 — 이 제품이 무엇을 일부러 안 하는지 */
+  /** "지금 뭐해?" 칸 — 이 제품이 무엇을 일부러 안 하는지 */
   quiet: {
     heading: string
     /** 줄을 그어 지우는 메신저의 흔적들 */
     stickers: string[]
-    /** 굵게 보일 앞부분과 이어지는 뒷부분 */
     bodyStrong: string
     body: string
   }
 
   signals: {
+    /** 줄바꿈은 `\n` — `Lines` 가 `<br>` 로 바꾼다 */
     heading: string
     sub: string
     /** 몸짓 목록 전체의 이름 (낭독기용) */
@@ -123,25 +139,27 @@ export interface Copy {
 
   start: {
     heading: string
-    /** 순서가 곧 내용인 세 단계 — 받기, 방 만들고 코드 나누기, 눌러 보기 */
+    /** 순서가 곧 내용인 세 단계 — 받기, 방 만들고 코드 나누기, 눌러 보기. 본문의 줄바꿈은 `\n` */
     steps: { title: string; body: string }[]
     /** 두 번째 단계 안에 그리는 예시 코드. 자릿수가 실제와 같아야 한다 */
     codeSample: string
     codeNote: string
+    /** 셋째 단계의 멤버 목록 모형 */
+    roster: { label: string; room: string; count: string; me: string; friend: string }
   }
 
-  /** 방 규칙 네 칸 */
-  room: {
-    members: { big: string; title: string; body: string }
-    rooms: { big: string; title: string; body: string }
-    sleep: { title: string; body: string }
-    clear: { title: string; body: string }
+  /** "이 방의 규칙" 네 줄 */
+  rules: {
+    heading: string
+    members: { big: string; unit: string; body: string }
+    rooms: { big: string; unit: string; body: string }
+    mute: { title: string; body: string }
+    float: { title: string; body: string }
   }
 
-  /** 맨 끝 받기 칸. 단추 글자는 `nav.download` 를 함께 쓴다 */
+  /** 맨 끝 받기 칸. 단추 글자는 `hero.download` 를 함께 쓴다 */
   final: {
-    headingTop: string
-    headingBottom: string
+    heading: string
     note: string
   }
 
@@ -179,10 +197,11 @@ export interface Copy {
 
   install: {
     label: string
+    /** 줄바꿈은 `\n` */
     heading: string
     sub: string
     macos: { title: string; howToName: string; steps: Step[] }
-    windows: { title: string; howToName: string; steps: Step[]; hint: string }
+    windows: { title: string; howToName: string; steps: Step[] }
   }
 
   faq: {

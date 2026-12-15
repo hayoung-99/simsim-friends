@@ -2,7 +2,7 @@ import type { Copy } from '../lib/copy'
 import { REPO_URL, RELEASES_PAGE } from '../lib/site'
 
 /**
- * 창 꼬리말 — 랜딩과 `/download` 가 똑같이 쓴다.
+ * 꼬리말 — **받기 페이지(`/download`) 전용**이다. 랜딩의 꼬리말은 `Landing.tsx` 안에 있다(글자 링크뿐, 아이콘 없음).
  *
  * 언어 바꾸기는 여기 없다. 제목줄에 이미 있어서, 아래에 또 두면 같은 일을 하는
  * 링크가 한 화면에 둘이 된다.

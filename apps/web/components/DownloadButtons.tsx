@@ -8,6 +8,9 @@ import type { Copy } from '../lib/copy'
 /**
  * 히어로의 받기 단추를 지금 릴리스와 지금 보고 있는 컴퓨터에 맞춰 준다.
  *
+ * 단추는 아이콘 + 글자 두 칸이라 글자를 바꿀 때 **글자 칸(`[data-hero-download-label]`)만** 바꾼다 —
+ * 단추 통째로 `textContent` 를 쓰면 아이콘까지 지운다. 글자 칸이 없는 마크업이면 단추 자체를 바꾼다.
+ *
  * 그리는 것은 없다 — 서버가 이미 그려 둔 마크업의 글자와 주소만 고친다. 그래서 이
  * 스크립트가 늦게 오거나 아예 실패해도 페이지는 멀쩡하고, 단추는 릴리스 페이지로
  * 가는 링크 그대로 남는다. **실패해도 헛걸음하지 않는 것**이 이 파일의 규칙이다.
@@ -113,6 +116,10 @@ function findAsset(release: Release, target: string): ReleaseAsset | null {
   return (test && assets.find((item) => test(item.name))) ?? null
 }
 
+/** 단추의 글자 칸. 아이콘이 든 새 단추는 글자 칸이 따로 있고, 없으면 단추 자체가 글자다 */
+const heroLabel = (hero: HTMLElement): HTMLElement =>
+  hero.querySelector<HTMLElement>('[data-hero-download-label]') ?? hero
+
 export function DownloadButtons({ strings }: { strings: Copy['downloadStrings'] }) {
   useEffect(() => {
     let cancelled = false
@@ -124,9 +131,10 @@ export function DownloadButtons({ strings }: { strings: Copy['downloadStrings'] 
       void sendToComputer().then((copied) => {
         if (!copied || cancelled) return
         // 복사는 화면에 아무 흔적도 남기지 않으므로 단추가 대신 말해 준다
-        button.textContent = strings.copied
+        const label = heroLabel(button)
+        label.textContent = strings.copied
         setTimeout(() => {
-          if (!cancelled) button.textContent = strings.sendToComputer
+          if (!cancelled) label.textContent = strings.sendToComputer
         }, 1800)
       })
     }
@@ -144,7 +152,7 @@ export function DownloadButtons({ strings }: { strings: Copy['downloadStrings'] 
 
         const hero = document.querySelector<HTMLAnchorElement>('[data-hero-download]')
         if (hero) {
-          hero.textContent = strings.sendToComputer
+          heroLabel(hero).textContent = strings.sendToComputer
           // 스크립트가 죽어도 헛걸음하지 않게, 원래 자리는 살려 둔다
           hero.href = location.href
           hero.addEventListener('click', onSend)
@@ -166,7 +174,7 @@ export function DownloadButtons({ strings }: { strings: Copy['downloadStrings'] 
         const asset = findAsset(release, target)
         if (!asset) return // 이 릴리스엔 그 파일이 없다 — 링크는 릴리스 페이지 그대로 둔다
 
-        hero.textContent = strings.heroFor.replace('{target}', ASSET_OS_LABELS[target] ?? '')
+        heroLabel(hero).textContent = strings.heroFor.replace('{target}', ASSET_OS_LABELS[target] ?? '')
         hero.href = asset.browser_download_url
       } catch {
         // GitHub 이 답하지 않거나 아직 릴리스가 없다. 링크는 릴리스 페이지 그대로 둔다.

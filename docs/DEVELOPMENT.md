@@ -77,6 +77,7 @@ npm test              # 단위 테스트 (vitest) — Supabase 없이 돈다
 npm run typecheck     # 타입 검사
 npm run lint          # 린트 (oxlint)
 npm run check         # 실제 Supabase 연결 점검 (개발용 프로젝트, .env.development 필요)
+npm run landing-images # 랜딩의 캐릭터 그림(apps/web/public/assets/miniroom/)을 glb 로 다시 찍는다
 npm run app-icon      # 앱 · 메뉴바 아이콘(icns·ico·Assets.car·tray PNG·파비콘) 다시 생성 — Xcode 26 필요
 npm run site          # 랜딩페이지를 Vercel 과 같은 규칙으로 로컬에서 띄운다
 npm run site:open     # 띄우고 브라우저까지 연다
@@ -193,7 +194,8 @@ apps/
     │   │   ├── size/           캐릭터 크기 조절 패널
     │   │   ├── icon/           앱 아이콘을 그리는 화면 (배포본에는 안 들어간다)
     │   │   ├── thumbnail-studio/ 팀 창 썸네일을 굽는 화면 (배포본에는 안 들어간다)
-    │   │   └── demo-video/     랜딩 히어로 영상을 찍는 화면 (배포본에는 안 들어간다, 예전 캐릭터)
+    │   │   ├── landing-studio/ 랜딩의 캐릭터 그림(정지 17장 · 스프라이트 2장)을 찍는 화면 (배포본에는 안 들어간다)
+    │   │   └── demo-video/     예전 랜딩 히어로 영상을 찍는 화면 (예전 캐릭터. 이제 랜딩에 쓰이지 않는다)
     │   └── services/      net.ts 인터페이스 · supabase-net · 테스트용 fake-net
     ├── test/          단위 테스트 (Electron 없이 돈다)
     ├── scripts/       앱에 딸린 도구 (아이콘 · 썸네일 · 접속 정보 굽기 · e2e 점검)
@@ -203,8 +205,9 @@ apps/
 
 apps/
 └── web/               랜딩페이지 (Next.js · Vercel 로 올라간다)
-    ├── app/           (ko) 는 `/`, (en) 은 `/en` — 나라말마다 루트 레이아웃이 하나씩
-    ├── components/    마크업 한 벌. 나라말은 밖에서 들어온다
+    ├── app/           (ko) 는 `/`, (en) 은 `/en` — 나라말마다 루트 레이아웃이 하나씩.
+    │                  `miniroom.css`(새 랜딩) · `classic.css`(받기 페이지의 옛 모습) 를 페이지가 각자 import 한다
+    ├── components/    랜딩 한 벌(`Landing.tsx`) + 손에 반응하는 섬 둘(`MiniRoomDemo` · `SignalPicker`) + 받기 페이지 몫. 나라말은 밖에서 들어온다
     ├── lib/           문구(copy.*.tsx) · 주소(site.ts) · 구조화 데이터(jsonld.ts)
     ├── public/        그림 · robots.txt · llms.txt
     └── middleware.ts  보안 헤더와 CSP
@@ -227,8 +230,9 @@ supabase/           schema.sql — 테이블과 RPC
 `config.ts`·`windows.ts`·`tray.ts` 가 저장소 루트를 찾지 못하는데, 그게 **배포본에서만**
 드러납니다.
 
-**랜딩페이지 그림은 아직 예전 캐릭터 코드로 뜬 것입니다.** 그림을 뜨던 도구(`site-images`)는
-2026-11 에 걷어 냈고, 3D 캐릭터로 다시 그리는 길은 아직 정하지 않았습니다 ([PRODUCT.md](PRODUCT.md) "정해야 할 것").
+**랜딩 그림은 `npm run landing-images` 가 glb 로 찍습니다** (`apps/web/public/assets/miniroom/`, 2026-12).
+썸네일과 같은 방식이라 glb 를 고치면 다시 찍어야 하고, 잊으면 `test/landing-images.test.ts` 가 잡습니다.
+`README.md` 가 거는 옛 그림(`friend-cat.webp` · `characters.webp` · `team-window.webp`)은 README 를 고칠 때까지 남겨 둡니다.
 
 **앱 아이콘 · 메뉴바 아이콘 · 랜딩 파비콘은 "빼꼼" 마크입니다** (`renderer/icon/logo.ts`, 기획서 "앱 아이콘은
 빼꼼 마크"). 모양을 고치면 `npm run app-icon` 을 다시 돌립니다. 노랑 판이 기본이고 다크
@@ -321,7 +325,7 @@ alt 글자가 보였습니다. 그리는 결과는 늘 같으므로 앱 아이�
 
 ### glb 를 바꾸는 법
 
-원본 `.blend` 는 저장소 밖에 있습니다. Blender 에서 고친 뒤 이 설정으로 내보내 `public/mascots/` 에 덮어씁니다. 그다음 **`npm run thumbnails` 로 팀 창 썸네일을 다시 굽습니다.**
+원본 `.blend` 는 저장소 밖에 있습니다. Blender 에서 고친 뒤 이 설정으로 내보내 `public/mascots/` 에 덮어씁니다. 그다음 **`npm run thumbnails` 로 팀 창 썸네일을, `npm run landing-images` 로 랜딩 그림을 다시 굽습니다.**
 
 - glTF Binary(.glb) · Animation **Actions** 모드 · **Force Sampling** 켜기
 - 정점 색 **`Col` 이름으로** 내보내기 — 표정 덮개의 털색이 정점 색이라, 빠지면 덮개가 흰색으로 나옵니다
@@ -341,8 +345,8 @@ alt 글자가 보였습니다. 그리는 결과는 늘 같으므로 앱 아이�
 ### 예전 캐릭터 코드는 데모 영상 도구만 씁니다
 
 `pet/critter.ts`(구·캡슐·원뿔로 조립) · `pet/animations.ts`(키프레임 겹) 와 그 테스트는
-**랜딩 히어로 영상을 찍는 `npm run demo-video` 만** 아직 씁니다. 앱 화면에는 나오지 않습니다.
-데모 영상을 3D 캐릭터로 다시 찍게 되면 함께 걷어 낼 수 있습니다.
+예전 랜딩 히어로 영상을 찍는 `npm run demo-video` 만 씁니다. **랜딩이 미니룸으로 바뀌면서(2026-12)
+영상은 랜딩에서 빠졌고 이 도구도 이제 랜딩에 쓰이지 않습니다.** 걷어 내는 일은 따로 남겨 두었습니다.
 
 ---
 
@@ -382,8 +386,9 @@ main 에 머지 → 랜딩페이지는 바로 배포되고,
 `apps/web/` 의 Next.js 앱이고 Vercel 로 올라갑니다. **`main` 에 머지하면 바로
 배포되므로 손으로 올릴 일이 없습니다.**
 
-마크업은 `components/Landing.tsx` 한 벌이고 한국어와 영어는 `lib/copy.ko.tsx`·
-`copy.en.tsx` 에서 들어옵니다. 받기 버튼은 열릴 때 GitHub 의 최신 릴리스를 읽어 파일
+마크업은 `components/Landing.tsx` 한 벌이고(서버 컴포넌트) 한국어와 영어는 `lib/copy.ko.tsx`·
+`copy.en.tsx` 에서 들어옵니다. 손에 반응하는 칸(고양이 누르기 · 몸짓 고르기)만 작은 클라이언트 섬이고,
+머리줄에는 방문자 카운터(`VisitCounter`)가 붙습니다. 받기 페이지는 옛 모습 그대로라 스타일시트가 따로입니다. 받기 버튼은 열릴 때 GitHub 의 최신 릴리스를 읽어 파일
 하나로 좁혀 주고, 자바스크립트가 꺼져 있어도 릴리스 목록 페이지로 갑니다.
 
 ```bash
@@ -406,7 +411,7 @@ npm run check:site  # 스스로 어긋나지 않았는지 (CI 도 이걸 돌린�
 | 캐릭터를 한 마리씩 숨기기 | [docs/design/pet-hide-individual.md](design/pet-hide-individual.md) | 구현 완료 (리뷰 대기) |
 | 리눅스 빌드·배포 파이프라인 | [docs/design/linux-build-pipeline.md](design/linux-build-pipeline.md) | 구현 완료 (리뷰 대기) |
 | 이름을 SimSim Friends 로 | [docs/design/rename-simsim-friends.md](design/rename-simsim-friends.md) | 구현 완료 (리뷰 대기) |
-| 미니룸 랜딩 (방문자 카운터 포함) | [docs/design/miniroom-landing.md](design/miniroom-landing.md) | 설계 중 |
+| 미니룸 랜딩 (방문자 카운터 포함) | [docs/design/miniroom-landing.md](design/miniroom-landing.md) | 구현 완료 (리뷰 대기) |
 | 캐릭터 캡쳐 스튜디오 | [docs/design/character-capture-studio.md](design/character-capture-studio.md) | **걷어 냄** (2026-11, 3D 캐릭터로 바뀌며 함께 지움) |
 
 **위 문서들에 나오는 `BUDDLING_*` 환경변수와 `buddling-…` 파일 이름은 옛 이름입니다**

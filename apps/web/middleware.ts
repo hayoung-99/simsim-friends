@@ -56,11 +56,12 @@ export function middleware(_request: NextRequest) {
   const csp = [
     "default-src 'none'",
     "img-src 'self'",
-    // 히어로의 데모 영상. `default-src 'none'` 이라 이 줄이 없으면 영상이 오류 없이 빈 칸으로 남는다
-    "media-src 'self'",
-    // 제목 글꼴(Jua). `next/font` 가 빌드 때 받아 우리 도메인에서 내보낸다 (`lib/fonts.ts`)
+    // 새 랜딩은 Galmuri11(`lib/pixel-font.ts`), 받기 페이지는 학교안심 · Pretendard(`lib/fonts.ts` ·
+    // `app/pretendard.css`). `next/font` 와 `pretendard.css` 가 전부 우리 도메인에서 내보낸다.
+    // `default-src 'none'` 이라 이 줄이 빠지면 글꼴이 오류 없이 막히고 운영체제 글꼴로 떨어진다
     "font-src 'self'",
-    // 랜딩은 인라인 스타일을 하나도 쓰지 않는다
+    // 랜딩은 인라인 스타일을 하나도 쓰지 않는다. `style="…"` 속성은 이 줄 때문에 브라우저가 조용히 버린다
+    // (`check-site.js` 가 HTML 에 남은 것을 잡는다). 영상이 없어져 `media-src` 도 열어 둘 이유가 없다
     "style-src 'self'",
     // 구워 둔 HTML 안의 인라인 스크립트(Next 의 RSC 페이로드)를 허용한다. 위 주석 참고.
     `script-src ${script.join(' ')}`,
