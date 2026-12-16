@@ -101,7 +101,7 @@
   "detail.myCharacter": "이 방에서 내 캐릭터",
   "detail.mySignal": "이 방에서 내 신호",
   "detail.mySignalHint": "내 캐릭터를 누르면 이게 상대 화면에서 나와요. 방마다 따로 고를 수 있어요.",
-  "detail.sleepSection": "이 방 잠재우기",
+  "detail.sleepSection": "이 방 잠재우기(뮤트)",
   "detail.sleeping": "자는 중이에요",
   "detail.sleepingHint": "이 방에서 오는 신호에 반응하지 않아요. 내 신호는 그대로 나가요.",
   "detail.awake": "깨어 있어요",
@@ -154,7 +154,7 @@
   "toast.hid": "이 방 캐릭터를 숨겼어요",
   "toast.unhid": "이 방 캐릭터를 다시 불렀어요",
 
-  "signal.poke": "콕",
+  "signal.poke": "댄스",
   "signal.poke.hint": "좌우로 흔들며 춤춰요",
   "signal.hop": "폴짝",
   "signal.hop.hint": "제자리에서 통통 뛰어요",

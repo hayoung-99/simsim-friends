@@ -121,3 +121,15 @@ describe('번역기', () => {
     expect(createTranslator('xx')('list.title')).toBe(DICTIONARIES[DEFAULT_LANGUAGE]['list.title'])
   })
 })
+
+describe('한국어 이름', () => {
+  const ko = DICTIONARIES.ko
+
+  it('좌우로 흔들며 춤추는 신호는 "댄스" 라고 부른다 — 설명과 이름이 맞아야 고르기 쉽다', () => {
+    expect(ko['signal.poke']).toBe('댄스')
+  })
+
+  it('방 잠재우기는 "뮤트" 를 덧붙여 무슨 일인지 바로 알게 한다', () => {
+    expect(ko['detail.sleepSection']).toBe('이 방 잠재우기(뮤트)')
+  })
+})
