@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/hayoung-99/simsim-friends/compare/v0.13.0...v0.13.1) (2026-12-16)
+
+
+### 고친 것
+
+* **update:** compute mac bundle paths with posix rules ([#10](https://github.com/hayoung-99/simsim-friends/issues/10)) ([32a1e7e](https://github.com/hayoung-99/simsim-friends/commit/32a1e7e8c55773ff0cde0f40918b363af7aaca87))
+
 ## [0.13.0](https://github.com/hayoung-99/simsim-friends/compare/v0.12.1...v0.13.0) (2026-12-16)
 
 
