@@ -10,17 +10,22 @@ describe('canAutoInstall', () => {
     expect(canReplaceHere).not.toHaveBeenCalled()
   })
 
-  it('macOS 는 코드 서명이 없어 시도조차 하지 않는다 — 판정 함수를 부르지 않는다', () => {
-    // Squirrel.Mac 이 실행 중인 앱의 서명과 새 앱의 서명을 대조한다.
-    // 되는 척하다 실패하는 것이 조용히 알리기만 하는 것보다 나쁘다.
-    const canReplaceHere = vi.fn()
-    expect(canAutoInstall('darwin', canReplaceHere)).toBe(false)
-    expect(canReplaceHere).not.toHaveBeenCalled()
+  it('macOS 는 판정 함수의 결과를 그대로 따른다 — 번들 자리를 손댈 수 있을 때만 갈아 끼운다', () => {
+    // 서명이 없어 Squirrel.Mac 은 못 쓰지만, mac-update.ts 가 직접 갈아 끼운다.
+    // 다만 dmg 안·격리 경로·쓰기 권한 없음이면 알림 길로 간다 (mac-bundle.ts)
+    expect(canAutoInstall('darwin', () => true)).toBe(true)
+    expect(canAutoInstall('darwin', () => false)).toBe(false)
   })
 
   it('Linux 는 판정 함수의 결과를 그대로 따른다', () => {
     expect(canAutoInstall('linux', () => true)).toBe(true)
     expect(canAutoInstall('linux', () => false)).toBe(false)
+  })
+
+  it('모르는 플랫폼은 시도하지 않는다 — 판정 함수를 부르지 않는다', () => {
+    const canReplaceHere = vi.fn(() => true)
+    expect(canAutoInstall('freebsd', canReplaceHere)).toBe(false)
+    expect(canReplaceHere).not.toHaveBeenCalled()
   })
 })
 
