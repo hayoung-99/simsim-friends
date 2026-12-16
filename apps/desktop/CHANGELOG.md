@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.2](https://github.com/hayoung-99/simsim-friends/compare/v0.13.1...v0.13.2) (2026-12-16)
+
+
+### 고친 것
+
+* **i18n:** rename the poke signal to dance and mark sleep as mute in Korean ([#12](https://github.com/hayoung-99/simsim-friends/issues/12)) ([69db318](https://github.com/hayoung-99/simsim-friends/commit/69db318bcc0b9314d3e8fe561a3a97320eaf8120))
+
 ## [0.13.1](https://github.com/hayoung-99/simsim-friends/compare/v0.13.0...v0.13.1) (2026-12-16)
 
 
