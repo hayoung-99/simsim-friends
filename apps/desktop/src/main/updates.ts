@@ -3,28 +3,27 @@
  *
  * 플랫폼마다 할 수 있는 일이 다르다.
  *
- *   Windows   언제나 받아서 설치까지 한다                  → auto-update.js
+ *   Windows   언제나 받아서 설치까지 한다                     → auto-update.js
  *   Linux     AppImage 로 떠 있고 그 자리를 손댈 수 있을 때만 → auto-update.js
- *             (아니면 macOS 와 같은 알림 길)
- *   macOS     새 버전이 나왔다고 알리기만 한다              → update-check.js
+ *   macOS     번들이 놓인 자리를 손댈 수 있을 때만           → mac-update.js
+ *             (Linux · macOS 가 안 되는 자리면 알림만 하는 길 → update-check.js)
  *
- * **macOS 가 자동 설치를 하지 않는 것은 게을러서가 아니다.** Squirrel.Mac 이 실행 중인
+ * **macOS 가 electron-updater 를 쓰지 않는 이유.** 맥 쪽 엔진(Squirrel.Mac)은 실행 중인
  * 앱의 서명과 새로 받은 앱의 서명을 대조하기 때문에, 코드 서명이 없으면 설치가 반드시
- * 실패한다. electron-builder 문서도 못을 박아 두었다 — "Code signing is a mandatory
- * requirement for auto-updating on macOS." 그래서 맥에서는 자동 설치를 아예
- * 시도하지 않는다. 되는 척하다 실패하는 것이 제일 나쁘다.
+ * 실패한다. 그래서 맥은 직접 받아 번들을 갈아 끼우는 `mac-update.ts` 로 간다 —
+ * 바꿔 끼우는 일 자체에는 서명이 필요 없다 (자세한 근거는 그 파일 머리말).
+ * 다만 dmg 안에서 바로 열었거나, 격리돼 임시 경로로 옮겨졌거나, 관리자가 아니라
+ * `/Applications` 에 쓸 수 없으면 갈아 끼울 수 없어 알림 길로 보낸다 (`mac-bundle.ts`).
  *
- * **Linux 가 조건부인 이유는 electron-updater 쪽 사정이다.** AppImage 로 뜨지 않았을
- * 때는 `checkForUpdates()` 가 오류 없이 조용히 null 을 돌려주므로(AppUpdater.js:253),
- * "일단 해 보고 실패하면 알림으로 갈아탄다" 가 통하지 않는다 — 갈아탈 신호 자체가
- * 안 온다. 그래서 시작하기 전에 `appimage.ts` 로 미리 판정한다 (자세한 근거는
- * docs/design/linux-build-pipeline.md 1.1).
- *
- * 서명을 붙이는 날 `canAutoInstall()` 에서 `platform === 'darwin'` 이면 항상 true 를
- * 돌려주게 고치면 그날부터 맥도 자동이 된다. 나머지 코드는 손댈 곳이 없다.
+ * **Linux 와 macOS 가 조건부인 이유는 미리 알아야 하기 때문이다.** Linux 는
+ * electron-updater 가 AppImage 로 뜨지 않았을 때 `checkForUpdates()` 에서 오류 없이 조용히
+ * null 을 돌려주므로(AppUpdater.js:253), "일단 해 보고 실패하면 알림으로 갈아탄다" 가
+ * 통하지 않는다 — 갈아탈 신호 자체가 안 온다 (docs/design/linux-build-pipeline.md 1.1).
+ * macOS 는 신호는 오지만, 갈아 끼울 수 없는 자리라는 걸 130MB 를 받은 뒤에야 알게 된다.
  */
 
 import { canReplaceAppImage, readAppImageEnvironment } from './appimage'
+import { bundlePathOf, canReplaceMacBundle, readMacBundleEnvironment } from './mac-bundle'
 import { startUpdateCheck } from './update-check'
 import { startMorningSchedule } from './update-schedule'
 import type { UpdateInfo } from '@simsim-friends/shared/state'
@@ -33,7 +32,8 @@ import type { UpdateInfo } from '@simsim-friends/shared/state'
 function canAutoInstall(platform: string, canReplaceHere: () => boolean): boolean {
   if (platform === 'win32') return true
   // 리눅스는 "AppImage 로 떠 있고 그 자리를 손댈 수 있을 때만" 이다 (appimage.ts)
-  if (platform === 'linux') return canReplaceHere()
+  // 맥은 "번들이 놓인 자리를 손댈 수 있을 때만" 이다 (mac-bundle.ts)
+  if (platform === 'linux' || platform === 'darwin') return canReplaceHere()
   return false
 }
 
@@ -61,7 +61,7 @@ export interface UpdatesOptions {
   readLastDay: () => string | null
   writeLastDay: (day: string) => void
   /**
-   * 리눅스에서 지금 자리를 갈아끼울 수 있는지. 리눅스가 아니면 불리지 않는다.
+   * 리눅스 · 맥에서 지금 자리를 갈아끼울 수 있는지. Windows 에서는 불리지 않는다.
    * 테스트가 갈아 끼운다.
    */
   canReplaceHere?: () => boolean
@@ -79,7 +79,9 @@ async function startUpdates({
   onUpdate,
   readLastDay,
   writeLastDay,
-  canReplaceHere = () => canReplaceAppImage(readAppImageEnvironment()),
+  canReplaceHere = platform === 'darwin'
+    ? () => canReplaceMacBundle(readMacBundleEnvironment())
+    : () => canReplaceAppImage(readAppImageEnvironment()),
 }: UpdatesOptions): Promise<Updates> {
   const schedule = (check: () => void) =>
     startMorningSchedule({ onDue: check, readLastDay, writeLastDay })
@@ -99,19 +101,29 @@ async function startUpdates({
   /** 내려받기가 실패했을 때 갈아탈 알림 감시자 */
   let fallback: { stop: () => void } | null = null
 
-  let updater: ReturnType<typeof import('./auto-update').startAutoUpdate>
+  const callbacks = {
+    schedule,
+    onReady: ({ version }: { version: string }) => onUpdate({ version, ready: true, url: null }),
+    onFailure: () => {
+      // 받지 못했으니 사람이 직접 받게 한다. 조용히 넘어가면
+      // 키를 갈았을 때 왜 연결이 끊겼는지 알 길이 없다.
+      if (!fallback) fallback = startNotifying(true)
+    },
+  }
+
+  let updater: Updates
   try {
     // 여기서 읽는다 — 실패하면 아래 catch 가 알림 길로 갈아탄다
-    const { startAutoUpdate } = await import('./auto-update')
-    updater = startAutoUpdate({
-      schedule,
-      onReady: ({ version }) => onUpdate({ version, ready: true, url: null }),
-      onFailure: () => {
-        // 받지 못했으니 사람이 직접 받게 한다. 조용히 넘어가면
-        // 키를 갈았을 때 왜 연결이 끊겼는지 알 길이 없다.
-        if (!fallback) fallback = startNotifying(true)
-      },
-    })
+    if (platform === 'darwin') {
+      const bundle = bundlePathOf(process.execPath)
+      // canReplaceHere 를 통과했다면 여기 올 일은 없다. 테스트가 판정을 갈아 끼웠을 때의 안전망이다
+      if (!bundle) throw new Error('앱 번들 경로를 알 수 없다')
+      const { startMacUpdate } = await import('./mac-update')
+      updater = startMacUpdate({ ...callbacks, currentVersion, arch: process.arch, bundle })
+    } else {
+      const { startAutoUpdate } = await import('./auto-update')
+      updater = startAutoUpdate(callbacks)
+    }
   } catch (error) {
     /*
      * electron-updater 를 불러오지 못했다 — 거의 언제나 배포본에 그 꾸러미가

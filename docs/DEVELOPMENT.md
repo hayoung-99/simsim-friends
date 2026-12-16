@@ -178,7 +178,9 @@ apps/
     │   │   ├── i18n.ts         지금 쓰는 언어 하나를 들고 있는 얇은 껍데기
     │   │   ├── updates.ts      새 버전을 어떻게 가져다줄지 플랫폼 보고 정한다
     │   │   ├── update-schedule.ts  언제 확인할지 (아침에 하루 한 번)
-    │   │   ├── auto-update.ts  받아서 설치까지 (Windows)
+    │   │   ├── auto-update.ts  받아서 설치까지 (Windows · Linux)
+    │   │   ├── mac-update.ts   받아서 바꿔 끼우기까지 (macOS, 서명 없이)
+    │   │   ├── mac-bundle.ts   맥에서 지금 자리를 바꿔 끼울 수 있는지
     │   │   ├── update-check.ts 나왔다고 알리기만 (그 밖 · 내려받기 실패 시)
     │   │   ├── env.ts          운영 앱 · 개발 앱 가르기 (데이터 폴더 · 접속 정보 파일 · 메뉴바 툴팁)
     │   │   └── config.ts       Supabase 접속 정보 (개발 앱은 `.env.development` / 운영 앱은 구운 값)
@@ -373,9 +375,15 @@ main 에 머지 → 랜딩페이지는 바로 배포되고,
 - **Windows 와 Linux 는 자동으로 업데이트됩니다.** 조용히 받아 두었다가 방 창의
   배너를 누르면 적용되고, 안 눌러도 다음에 종료할 때 갈아끼워집니다. **Linux 는
   조건부입니다** — 받은 AppImage 를 그대로 실행 중이고 그 폴더를 손댈 수 있을 때만
-  이 길로 가고, 아니면 macOS 와 같은 알림 길로 갑니다(자세한 근거는
-  [design/linux-build-pipeline.md](design/linux-build-pipeline.md)). macOS 는 코드
-  서명이 없으면 구조적으로 불가능해서 "새 버전이 나왔어요" 안내만 띄웁니다.
+  이 길로 가고, 아니면 "새 버전이 나왔어요" 알림 길로 갑니다(자세한 근거는
+  [design/linux-build-pipeline.md](design/linux-build-pipeline.md)).
+- **macOS 도 받아 두지만 길이 다릅니다** (`main/mac-update.ts`). 서명이 없어
+  electron-updater 를 못 쓰므로, 앱이 `latest-mac.yml` 과 zip 을 직접 받아 대조하고,
+  "지금 적용하기" 를 누르면 떨어진 셸 스크립트가 앱이 끝나기를 기다려 번들을 갈아
+  끼웁니다. **종료할 때 저절로 적용하지는 않습니다** — 이유는 그 파일 머리말과 기획서에
+  있습니다. 응용 프로그램 폴더에 쓸 수 없거나 dmg · 격리 경로에서 떴으면 알림 길로
+  갑니다(`main/mac-bundle.ts`). **릴리스에서 `latest-mac.yml` 과 `*-arm64.zip` ·
+  `*-x64.zip` 이 빠지면 맥 업데이트가 조용히 멈춥니다** — dmg 만 올리면 안 됩니다.
 
 ### 랜딩페이지
 
