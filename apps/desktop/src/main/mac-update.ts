@@ -34,10 +34,17 @@ import { spawn, execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { posix } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { isNewer } from './update-check'
+
+/*
+ * 맥 경로만 다루므로 **언제나 POSIX 규칙**으로 계산한다. 그냥 `node:path` 를 쓰면 Windows 에서
+ * 테스트를 돌릴 때 `/Applications/…` 를 Windows 식으로 풀어 버려, 릴리스 빌드의 Windows 작업이
+ * 테스트에서 멈춘다 (v0.13.0 이 실제로 그렇게 막혔다).
+ */
+const { basename, dirname, join } = posix
 
 const REPO = 'hayoung-99/simsim-friends'
 
