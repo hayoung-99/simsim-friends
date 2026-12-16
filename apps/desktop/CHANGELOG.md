@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/hayoung-99/simsim-friends/compare/v0.12.1...v0.13.0) (2026-12-16)
+
+
+### 새로운 것
+
+* **update:** self-update on macOS without code signing ([#8](https://github.com/hayoung-99/simsim-friends/issues/8)) ([849b232](https://github.com/hayoung-99/simsim-friends/commit/849b232c83a8c3ffe930911a61052f03af7693a4))
+
 ## [0.12.1](https://github.com/hayoung-99/simsim-friends/compare/v0.12.0...v0.12.1) (2026-12-15)
 
 
