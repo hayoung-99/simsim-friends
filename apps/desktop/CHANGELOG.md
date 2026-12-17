@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.3](https://github.com/hayoung-99/simsim-friends/compare/v0.13.2...v0.13.3) (2026-12-17)
+
+
+### 고친 것
+
+* **update:** retry a dropped mac download instead of giving up for the day ([#14](https://github.com/hayoung-99/simsim-friends/issues/14)) ([8a41322](https://github.com/hayoung-99/simsim-friends/commit/8a4132280258125b1b192f4ce2f5e1f0ff7a87aa))
+
 ## [0.13.2](https://github.com/hayoung-99/simsim-friends/compare/v0.13.1...v0.13.2) (2026-12-16)
 
 
