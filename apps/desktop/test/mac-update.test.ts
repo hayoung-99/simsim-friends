@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { bundlePathOf, canReplaceMacBundle } from '../src/main/mac-bundle'
 import type { MacBundleEnvironment } from '../src/main/mac-bundle'
 import {
+  MAX_RETRIES,
   parseLatestMac,
   pickZip,
   releaseFileUrl,
@@ -185,17 +186,33 @@ describe('startMacUpdate', () => {
     downloaded = { size: 131420615, sha512: ARM64_SHA },
     staged = facts(),
     launchFails = false,
+    downloads,
+    fetchFails = false,
   }: {
     currentVersion?: string
     yml?: string
     downloaded?: { size: number; sha512: string }
     staged?: BundleFacts
     launchFails?: boolean
+    /** 받기를 차례로 어떻게 끝낼지. 'drop' 이면 연결이 끊긴 것처럼 던진다. 다 쓰면 downloaded 로 돌아간다 */
+    downloads?: Array<'drop' | { size: number; sha512: string }>
+    fetchFails?: boolean
   } = {}) {
     let due: () => void = () => {}
+    const queue = [...(downloads ?? [])]
+    /** 미뤄 둔 다시 받기. 테스트가 "30분이 지났다" 고 부른다 */
+    const retries: Array<() => void> = []
+    const cancelRetry = vi.fn()
     const io: MacUpdateIO = {
-      fetchText: vi.fn(async () => yml),
-      download: vi.fn(async () => downloaded),
+      fetchText: vi.fn(async () => {
+        if (fetchFails) throw new Error('net::ERR_INTERNET_DISCONNECTED')
+        return yml
+      }),
+      download: vi.fn(async () => {
+        const next = queue.shift() ?? downloaded
+        if (next === 'drop') throw new Error('net::ERR_NETWORK_CHANGED')
+        return next
+      }),
       extract: vi.fn(async () => '/tmp/u/0.12.1/stage/SimSim Friends.app'),
       inspect: vi.fn(async (bundle: string) => (bundle === BUNDLE ? facts({ version: currentVersion }) : staged)),
       prepareWorkDir: vi.fn(async (version: string) => `/tmp/u/${version}`),
@@ -218,18 +235,31 @@ describe('startMacUpdate', () => {
         due = check
         return { stop: vi.fn() }
       },
+      retryLater: (run) => {
+        retries.push(run)
+        return { cancel: cancelRetry }
+      },
       io,
     }
     const updater = startMacUpdate(options)
     /** 일정이 "지금 볼 때" 라고 부른 것처럼 한 번 돌리고, 끝날 때까지 기다린다 */
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
     const runCheck = async () => {
       due()
       await vi.waitFor(() => {
         if (vi.mocked(io.fetchText).mock.calls.length === 0) throw new Error('not yet')
       })
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      await settle()
     }
-    return { io, onReady, onFailure, updater, runCheck }
+    /** 미뤄 둔 다시 받기를 하나 꺼내 돌린다 */
+    const runRetry = async () => {
+      const run = retries.shift()
+      if (!run) throw new Error('미뤄 둔 다시 받기가 없다')
+      run()
+      await settle()
+      await settle()
+    }
+    return { io, onReady, onFailure, updater, runCheck, runRetry, retries, cancelRetry }
   }
 
   it('새 버전을 받아 대조하고 풀어서 확인한 뒤 알린다', async () => {
@@ -258,7 +288,7 @@ describe('startMacUpdate', () => {
 
   it.each([
     ['SHA512 가 다르면', { downloaded: { size: 131420615, sha512: 'tampered' } }],
-    ['크기가 다르면', { downloaded: { size: 1, sha512: ARM64_SHA } }],
+    ['크기가 더 크면', { downloaded: { size: 999_999_999, sha512: ARM64_SHA } }],
     ['다른 앱이 들어 있으면', { staged: facts({ bundleId: 'com.example.other' }) }],
     ['번들 버전이 yml 과 다르면', { staged: facts({ version: '0.11.0' }) }],
     ['무결성 검사를 통과하지 못하면', { staged: facts({ signatureOk: false }) }],
@@ -303,5 +333,54 @@ describe('startMacUpdate', () => {
     updater.install()
     await vi.waitFor(() => expect(onFailure).toHaveBeenCalledTimes(1))
     expect(io.quit).not.toHaveBeenCalled()
+  })
+
+  describe('받다가 끊겼을 때', () => {
+    it('곧바로 알림으로 넘기지 않고 나중에 다시 받는다 — 뚜껑 닫힌 맥이 잠깐 깼다 잠든 경우', async () => {
+      const { onReady, onFailure, runCheck, runRetry, retries } = harness({ downloads: ['drop'] })
+      await runCheck()
+      expect(onFailure).not.toHaveBeenCalled()
+      expect(retries).toHaveLength(1)
+
+      await runRetry()
+      expect(onReady).toHaveBeenCalledWith({ version: '0.12.1' })
+      expect(onFailure).not.toHaveBeenCalled()
+    })
+
+    it('덜 받아진 파일도 끊긴 것으로 본다 — 오류 없이 짧게 끝나는 경우', async () => {
+      const truncated = { size: 10_485_760, sha512: 'partial' }
+      const { onReady, onFailure, runCheck, runRetry } = harness({ downloads: [truncated] })
+      await runCheck()
+      expect(onFailure).not.toHaveBeenCalled()
+      await runRetry()
+      expect(onReady).toHaveBeenCalledTimes(1)
+    })
+
+    it('인터넷이 없어 목록을 못 읽어도 나중에 다시 본다', async () => {
+      const { onFailure, runCheck, retries } = harness({ fetchFails: true })
+      await runCheck()
+      expect(onFailure).not.toHaveBeenCalled()
+      expect(retries).toHaveLength(1)
+    })
+
+    it(`${MAX_RETRIES}번 다시 해도 안 되면 그때 알림으로 넘긴다`, async () => {
+      const drops = Array.from({ length: MAX_RETRIES + 1 }, () => 'drop' as const)
+      const { onReady, onFailure, runCheck, runRetry, retries } = harness({ downloads: drops })
+      await runCheck()
+      for (let i = 0; i < MAX_RETRIES; i += 1) {
+        expect(onFailure).not.toHaveBeenCalled()
+        await runRetry()
+      }
+      expect(onFailure).toHaveBeenCalledTimes(1)
+      expect(retries).toHaveLength(0)
+      expect(onReady).not.toHaveBeenCalled()
+    })
+
+    it('끄면 미뤄 둔 다시 받기를 취소한다', async () => {
+      const { updater, runCheck, cancelRetry } = harness({ downloads: ['drop'] })
+      await runCheck()
+      updater.stop()
+      expect(cancelRetry).toHaveBeenCalled()
+    })
   })
 })

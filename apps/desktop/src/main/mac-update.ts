@@ -25,6 +25,12 @@
  * 컴퓨터를 끌 때가 바로 앱이 종료되는 때라 그 틈을 밟기 쉽다. 사람이 "지금 적용하기" 를
  * 눌렀을 때만 갈아 끼우기로 했다 (2026-12-16 결정).
  *
+ * **받는 도중 끊기면 곧바로 포기하지 않고 30분 뒤 다시 받는다** (최대 다섯 번). 뚜껑을 닫아 둔
+ * 맥은 알림을 처리하려고 몇 초씩 깨어나는데, 그 틈에 아침 확인이 돌면 받기를 시작하자마자
+ * 다시 잠들어 네트워크가 끊긴다. 2026-12-17 실제로 0.13.2 를 10MB 받다 끊겼고, 그걸
+ * 실패로 처리해 하루 몫의 확인을 다 쓰고 알림 길로 넘어갔다. 해시가 다르거나 번들이 이상한
+ * 것처럼 다시 받아도 똑같을 실패만 곧바로 알림 길로 보낸다.
+ *
  * **quarantine 표시가 붙어 있으면 지우지 않고 실패로 본다.** macOS 가 막으려는 것을 억지로
  * 넘기지 않는다. 실패하면 `updates.ts` 가 "새 버전이 나왔어요" 알림 길로 갈아탄다.
  */
@@ -133,6 +139,16 @@ function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
 
+/** 받다가 끊겼을 때 다시 받기까지 기다리는 시간과 그 횟수 */
+const RETRY_DELAY_MS = 30 * 60 * 1000
+const MAX_RETRIES = 5
+
+/**
+ * 다시 해 보면 될 수도 있는 실패 — 네트워크가 끊겼거나 파일이 덜 받아졌다.
+ * 이것이 아닌 실패(해시가 다름 · 번들이 이상함)는 몇 번을 다시 받아도 같으므로 곧바로 알린다.
+ */
+class TransientError extends Error {}
+
 /** 앱이 끝나기를 이만큼 기다린다. 넘으면 아무것도 바꾸지 않고 그만둔다 */
 const WAIT_FOR_EXIT_SECONDS = 60
 
@@ -213,7 +229,16 @@ export interface MacUpdateOptions {
   onFailure: () => void
   /** 언제 볼지를 정해 주는 쪽. 부르면 그때마다 확인한다. */
   schedule: (check: () => void) => { stop: () => void }
+  /** 일시적인 실패 뒤 나중에 다시 부른다. 테스트가 갈아 끼운다 */
+  retryLater?: (run: () => void) => { cancel: () => void }
   io?: MacUpdateIO
+}
+
+function retryAfterDelay(run: () => void) {
+  const timer = setTimeout(run, RETRY_DELAY_MS)
+  // 이 타이머 때문에 앱이 종료되지 못하는 일이 없게 한다
+  timer.unref?.()
+  return { cancel: () => clearTimeout(timer) }
 }
 
 function startMacUpdate({
@@ -223,6 +248,7 @@ function startMacUpdate({
   onReady,
   onFailure,
   schedule,
+  retryLater = retryAfterDelay,
   io = createMacUpdateIO(),
 }: MacUpdateOptions) {
   let stopped = false
@@ -230,6 +256,8 @@ function startMacUpdate({
   let installing = false
   let failureReported = false
   let ready: { version: string; staged: string } | null = null
+  let retries = 0
+  let pendingRetry: { cancel: () => void } | null = null
 
   // 실패는 한 번만 알린다. 그 뒤로는 updates.ts 의 알림 길이 맡는다 (auto-update.ts 와 같다)
   const fail = () => {
@@ -247,7 +275,10 @@ function startMacUpdate({
     busy = true
     try {
       await cleaned
-      const release = parseLatestMac(await io.fetchText(FEED_URL))
+      const text = await io.fetchText(FEED_URL).catch((error: unknown) => {
+        throw new TransientError(String(error))
+      })
+      const release = parseLatestMac(text)
       if (!release) throw new Error('latest-mac.yml 을 읽지 못했다')
       if (!isNewer(currentVersion, release.version)) return
 
@@ -256,7 +287,11 @@ function startMacUpdate({
 
       const dir = await io.prepareWorkDir(release.version)
       const zip = join(dir, basename(file.url))
-      const got = await io.download(releaseFileUrl(release.version, file.url), zip)
+      const got = await io.download(releaseFileUrl(release.version, file.url), zip).catch((error: unknown) => {
+        throw new TransientError(String(error))
+      })
+      // 덜 받아졌다 — 받는 도중 연결이 끊겨도 오류 없이 여기로 올 수 있다
+      if (got.size < file.size) throw new TransientError('파일이 덜 받아졌다')
       if (got.size !== file.size || got.sha512 !== file.sha512) {
         throw new Error('받은 파일이 latest-mac.yml 과 다르다')
       }
@@ -272,8 +307,17 @@ function startMacUpdate({
       if (stopped) return
       ready = { version: release.version, staged }
       onReady({ version: release.version })
-    } catch {
-      // 인터넷이 없을 때도 여기로 온다. 알림 길로 넘기면 그쪽이 조용히 다시 본다
+    } catch (error) {
+      if (error instanceof TransientError && retries < MAX_RETRIES && !stopped) {
+        retries += 1
+        pendingRetry?.cancel()
+        pendingRetry = retryLater(() => {
+          pendingRetry = null
+          void check()
+        })
+        return
+      }
+      // 다시 받아도 같을 실패이거나, 여러 번 해도 안 됐다. 알림 길로 넘기면 사람이 직접 받을 수 있다
       fail()
     } finally {
       busy = false
@@ -286,6 +330,7 @@ function startMacUpdate({
     stop() {
       stopped = true
       scheduled.stop()
+      pendingRetry?.cancel()
     },
 
     /** 지금 갈아 끼운다. 앱이 꺼졌다가 새 버전으로 다시 뜬다. */
@@ -399,4 +444,4 @@ function createMacUpdateIO(): MacUpdateIO {
   }
 }
 
-export { FEED_URL, parseLatestMac, pickZip, releaseFileUrl, shellQuote, startMacUpdate, swapScript }
+export { FEED_URL, MAX_RETRIES, parseLatestMac, pickZip, releaseFileUrl, shellQuote, startMacUpdate, swapScript }
