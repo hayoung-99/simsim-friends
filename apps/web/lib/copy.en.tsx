@@ -2,65 +2,79 @@ import type { Copy } from './copy'
 import { RELEASES_PAGE } from './site'
 
 /**
- * 영어판. 설치 안내 · 궁금한 것 · 받기 화면 문장은 예전 `site/en/index.html` 에서 옮겨 온
- * 그대로이고, 나머지는 2026-09 베이지 랜딩 시안을 옮긴 것이다. 부르는 말은 기획서대로
- * team · teammate 다.
+ * 영어판. 시안이 한국어뿐이라 문장은 2026-12 미니룸 시안을 옮겨 **새로 쓴 것**이다. 부르는 말은
+ * 기획서대로 team · teammate · invite code 이고, 뮤트는 앱 영어판 버튼 이름을 괄호로 붙이며
+ * ("Let it sleep"), 미니룸의 두 칸은 room 이 아니라 screen 이라 부른다. 받기 화면 문장은 예전
+ * `site/en/index.html` 에서 옮겨 온 그대로다.
  */
 export const en: Copy = {
   locale: 'en',
   other: { href: '/', lang: 'ko', short: '한국어', long: '한국어' },
 
   skipToContent: 'Skip to content',
-  nav: { signals: 'Signals', friends: 'Friends', start: 'Get started', download: 'Download' },
 
-  hero: {
-    lead: 'On your desktops,',
-    tail: (
-      <>
-        <em>a tap</em> for <em>a tap</em>
-      </>
-    ),
-    sub: (
-      <>
-        Tap the characters on each other&apos;s screens.
-        <br />
-        No words needed — just a little move to say hi.
-      </>
-    ),
+  nav: {
+    tabsLabel: 'Page sections',
+    room: 'Mini room',
+    signals: 'Signals',
+    friends: 'Friends',
+    start: 'Get started',
     download: 'Download',
-    howTo: 'How it works',
-    warns: 'Your computer will warn you once, the first time.',
-    warnsLink: 'How to get past it',
-    note: 'Your teammates need it too. Free, no sign up.',
   },
 
-  demo: {
-    label: "Tap the white cat on your desktop and the brown dog on your friend's desktop dances. When your friend taps the dog, your cat blushes with a little heart",
+  profile: { alt: 'A dog waving hello' },
+
+  hero: {
+    lead: 'On your desktop,',
+    emphasis: 'Tap',
+    tail: ' to say hi!',
+    sub: "Tap the characters on each other's screens.",
+    points: [
+      'Up to five people in one team',
+      '5 cute 3D animals',
+      '5 little moves',
+      'Need quiet? Mute (“Let it sleep” in the app)',
+    ],
+    freeNote: '100% free! Try it right now :)',
+    download: 'Download the app',
+    warns: 'Your computer will warn you once, the first time.',
+    warnsLink: 'How to get past it',
+  },
+
+  room: {
+    heading: "Your screen · Friend's screen",
+    howTo: 'How do I start?',
+    mine: 'Your screen',
+    friend: "Friend's screen",
+    hint: 'Tap the animal!',
+    pokeLabel: 'Tap your cat',
+    chip: 'You just nudged!',
+    lineupLabel: 'Meet the animals',
   },
 
   quiet: {
-    heading: 'Too small for a message, too nice to skip',
-    stickers: ['Read', 'You there?', 'Ding!', '12 unread'],
-    bodyStrong: 'No read receipts, no replies, no sounds.',
-    body: 'Something moves in the corner of their screen for a moment, and they know it was you.',
+    heading: 'Say “what are you up to?” with a character',
+    stickers: ['Why no reply?', 'What are you doing?', 'Ding!', '12 unread'],
+    bodyStrong: 'No need to reply, and no pile of notifications to catch up on.',
+    body: 'Your character sits quietly on your screen. When a teammate taps, it lets you know with a little move.',
   },
 
   signals: {
-    heading: 'Five moves, one per team',
-    sub: 'You only ever tap once, so the move you pick becomes your way of saying hi.',
+    heading: 'Five moves.\nPick the one to show your teammates',
+    sub: "Pick one and use it to make your teammate's character move.",
     pickerLabel: 'Pick a move',
     items: [
-      { id: 'poke', name: 'Nudge', meaning: "I'm here", motion: 'Sways and dances', alt: 'A dog dancing among music notes' },
-      { id: 'hop', name: 'Hop', meaning: 'Hey, yay!', motion: 'Bounces on the spot', alt: 'A cat jumping on the spot' },
-      { id: 'wave', name: 'Wave', meaning: 'Hello', motion: 'Lifts an arm and waves', alt: 'A panda waving one arm' },
-      { id: 'heart', name: 'Heart', meaning: 'Thanks, love you', motion: 'Pops a heart and blushes', alt: 'A duck blushing under a heart bubble' },
-      { id: 'sulk', name: 'Sulk', meaning: 'Look at me', motion: 'Flops down and flails', alt: 'A bunny flopped down and fussing' },
+      { id: 'poke', name: 'Nudge', meaning: "I'm here", motion: 'Dances with both arms in a V', alt: 'A dog dancing with both arms in a V' },
+      { id: 'hop', name: 'Hop', meaning: 'Hey, yay!', motion: 'Bounces on the spot', alt: 'A cat hopping on the spot' },
+      { id: 'wave', name: 'Wave', meaning: 'Hello', motion: 'Bends an elbow and waves', alt: 'A panda waving with a bent elbow' },
+      { id: 'heart', name: 'Heart', meaning: 'Thanks, love you', motion: 'Presses both hands to its cheeks', alt: 'A duck with both hands on its blushing cheeks' },
+      { id: 'sulk', name: 'Sulk', meaning: 'Look at me', motion: 'Flops down and flails its arms', alt: 'A bunny flopped down, flailing its arms' },
     ],
   },
 
   friends: {
-    heading: 'Which one comes home with you?',
-    sub: 'Give each team a different animal and you can tell where a signal came from at a glance.',
+    heading: 'Meet the animals',
+    sub: 'Five cute 3D animals.\nGive each team a different one.',
     items: [
       { id: 'cat', name: 'Shy Cat', trait: 'A little bashful' },
       { id: 'dog', name: 'Crazy Dog', trait: 'Always excited' },
@@ -71,27 +85,31 @@ export const en: Copy = {
   },
 
   start: {
-    heading: 'No sign up, just one invite code',
+    heading: 'No sign up, just an invite code',
     steps: [
-      { title: 'Download and open', body: 'Grab the one file that fits your computer.' },
-      { title: 'Create a team, share the code', body: 'Pick a nickname and your team is ready. Send the code to your teammates.' },
+      { title: 'Download the app', body: 'Grab the installer that fits\nyour computer (Windows or Mac).' },
+      { title: 'Create a team, share the invite code', body: 'Enter a nickname and create a team.\nSend the invite code to your teammates.' },
       { title: 'Give it a tap', body: 'When a teammate joins, one more animal shows up on your desktop.' },
     ],
     codeSample: 'K7QX2MPA',
     codeNote: 'Works for 24 hours',
+    roster: { label: 'The member list of a team after a friend joined, with two members', room: 'My team', count: '2/5', me: 'You', friend: 'Friend' },
   },
 
-  room: {
-    members: { big: '5', title: 'Just your people', body: 'Up to five per team. Thirty people poking each other is a screen you would switch off.' },
-    rooms: { big: '3', title: 'Up to three teams', body: 'Friends, family, just the two of you.' },
-    sleep: { title: 'Need quiet? Let it sleep', body: "A sleeping team's animal curls up. Your own signals still go out." },
-    clear: { title: 'Never in your way', body: 'Clicks around the animal pass straight through, and it saves battery when idle.' },
+  rules: {
+    heading: 'Team rules',
+    members: { big: '5', unit: 'per team', body: 'Up to 5 teammates can be in one team.' },
+    rooms: { big: '3', unit: 'teams', body: 'You can create up to 3 teams. Friends, family, just the two of you.' },
+    mute: { title: 'Need quiet? Mute (“Let it sleep” in the app)', body: 'Quiet the signals coming from a team whenever you like.' },
+    float: {
+      title: 'It floats on your desktop',
+      body: 'Your character always floats above your desktop.\nTo hide it for a while, use “Hide this character”.',
+    },
   },
 
   final: {
-    headingTop: 'Who will you',
-    headingBottom: 'poke today?',
-    note: 'Free on macOS and Windows. In English, 한국어, 日本語 and 中文.',
+    heading: '100% free!\nDownload it now',
+    note: 'Free on macOS and Windows.\nThe app speaks English, 한국어, 日本語 and 中文.',
   },
 
   download: {
@@ -123,22 +141,16 @@ export const en: Copy = {
 
   install: {
     label: 'First launch',
-    heading: 'Once, the first time',
-    sub: 'Your computer checks with you once. Do this and it opens normally from then on.',
+    heading: 'It is free, so your computer may warn you the first time.\nDo not worry, it is safe to go on!',
+    sub: 'Follow these steps the first time you install it. You only do this once.',
     macos: {
       title: 'macOS',
       howToName: 'Open SimSim Friends for the first time on macOS',
       steps: [
         ['Move the app into your ', { strong: 'Applications' }, ' folder.'],
-        ['Double click it. When the warning appears, press ', { strong: 'Done' }, '.'],
-        [
-          'Open ',
-          { strong: 'System Settings → Privacy & Security' },
-          ' and press ',
-          { strong: 'Open Anyway' },
-          ' near the bottom.',
-        ],
-        ['Press ', { strong: 'Open' }, ' once more and it opens normally from then on.'],
+        ['Double click the app. When the warning appears, press ', { strong: 'Done' }, '.'],
+        [{ strong: 'System Settings → Privacy & Security' }, ' → near the bottom, press ', { strong: 'Open Anyway' }, '.'],
+        ['Open the app once more. If it opens, you are done.'],
       ],
     },
     windows: {
@@ -149,13 +161,12 @@ export const en: Copy = {
         ['When the blue box appears, click ', { strong: 'More info' }, '.'],
         ['Click ', { strong: 'Run anyway' }, ' and the install continues.'],
       ],
-      hint: 'It never asks for administrator rights.',
     },
   },
 
   faq: {
     label: 'Questions',
-    heading: 'Things you might wonder',
+    heading: 'FAQ',
     items: [
       {
         id: 'faq-what',
@@ -164,10 +175,10 @@ export const en: Copy = {
           'A macOS and Windows app that keeps a 3D animal character on your desktop. Tap your own and everyone on that team sees theirs dance. It is free and there is no sign up.',
       },
       {
-        id: 'faq-teammates',
-        question: 'Do my teammates need it too?',
+        id: 'faq-invite',
+        question: 'How do I invite teammates?',
         answer:
-          'Yes. The character has to be on their desktop for the nudge to land. One person creates a team, gets an eight character invite code, and everyone else types it in.',
+          'Create a team and you get an eight character invite code. Send it to your teammates. Once they have the app open, they just type the code and land in the same team. The code works for 24 hours.',
       },
       {
         id: 'faq-free',
@@ -184,13 +195,12 @@ export const en: Copy = {
         id: 'faq-work',
         question: 'Can I install it on a work computer?',
         answer:
-          'All that travels is the fact that somebody tapped, plus a name. Nothing on your screen and none of your files goes anywhere. It never asks for administrator rights either.',
+          'All that travels is the fact that somebody tapped, plus a name. Nothing on your screen and none of your files goes anywhere.',
       },
       {
         id: 'faq-first-open',
-        question: 'A box appears the first time. What if it will not open?',
-        answer:
-          'That happens once. Follow the steps above and it opens normally from then on. If you would rather check for yourself, all the code that makes it is public.',
+        question: 'It will not open the first time.',
+        answer: 'That happens once. Follow the steps above and it opens normally from then on.',
       },
     ],
   },
@@ -205,6 +215,10 @@ export const en: Copy = {
     heroFor: 'Download for {target}',
     copied: 'Copied',
     sendToComputer: 'Send to my computer',
+  },
+
+  visits: {
+    label: '{today} visits today, {total} visits in total',
   },
 
   app: {

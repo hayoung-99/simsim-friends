@@ -873,6 +873,53 @@ end;
 $$;
 
 -- ────────────────────────────────────────────────────────────
+-- 랜딩 방문자 카운터 (TODAY · TOTAL)
+-- ────────────────────────────────────────────────────────────
+--
+-- 랜딩 머리줄의 숫자다. 앱과는 아무 상관이 없고, 이 파일에서 **유일하게 로그인 없이
+-- (anon) 부를 수 있는 함수**다. 부르는 쪽은 브라우저가 아니라 랜딩의 서버 라우트
+-- (`apps/web/app/api/visits/route.ts`)다.
+--
+-- 세는 단위는 **페이지가 열린 횟수**다. 사람이 아니다. 그래서 남기는 것도 날짜별
+-- 숫자 하나뿐이고, 누가 왔는지 알아볼 만한 것(IP · 브라우저 · 계정)은 아무것도 없다.
+--
+-- **부풀리는 것은 일부러 막지 않는다** (기획서 "새 랜딩의 방문자 카운터").
+-- anon 키는 앱에 실려 있어 누구나 이 함수를 직접 부를 수 있다. 숫자가 늘 뿐 다른
+-- 것은 아무것도 열리지 않는다 — 읽어 갈 수 있는 것도 이 두 숫자뿐이다.
+--
+-- "오늘" 은 한국 시간으로 자른다. 카운터 하나를 모두가 함께 보므로 영어 페이지에서도
+-- 같은 기준이다.
+create table if not exists public.landing_visits (
+  day  date primary key,
+  hits bigint not null default 0
+);
+
+-- 맨 위의 표들과 같다 — 정책이 없으니 직접 읽기·쓰기는 막히고 아래 함수로만 지난다
+alter table public.landing_visits enable row level security;
+
+create or replace function public.landing_visit()
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_day   date := (now() at time zone 'Asia/Seoul')::date;
+  v_today bigint;
+begin
+  -- 같은 날 동시에 몰려와도 한 줄을 두고 다투지 않게 한 문장으로 올린다
+  insert into landing_visits (day, hits) values (v_day, 1)
+  on conflict (day) do update set hits = landing_visits.hits + 1
+  returning hits into v_today;
+
+  return json_build_object(
+    'today', v_today,
+    'total', (select coalesce(sum(hits), 0) from landing_visits)
+  );
+end;
+$$;
+
+-- ────────────────────────────────────────────────────────────
 -- 로그인한 사람이 호출할 수 있는 함수 목록
 -- ────────────────────────────────────────────────────────────
 --
@@ -882,6 +929,8 @@ $$;
 -- 있었는데, 그 줄들은 사실 전부 있으나 마나였다.
 --
 -- anon 에게는 이제 아무것도 주지 않는다. 로그인하지 않고 할 수 있는 일이 없다.
+-- **예외는 하나 — 랜딩 방문자 카운터(`landing_visit`)** 다. 앱이 아니라 랜딩 서버가
+-- 부르고, 할 수 있는 일은 숫자 하나를 올리고 읽는 것뿐이다 (위 "랜딩 방문자 카운터").
 --
 -- authenticated 도 **먼저 회수하고 아래 목록만 다시 준다.** Supabase 는 프로젝트에 따라
 -- public 스키마의 새 함수에 anon · authenticated 실행 권한을 기본으로 붙인다. 그런
@@ -907,6 +956,9 @@ grant execute on function public.invite_ttl()                   to authenticated
 grant execute on function public.max_teams_per_user()           to authenticated;
 grant execute on function public.max_members_per_team()         to authenticated;
 grant execute on function public.touch_member()                 to authenticated;
+
+-- 로그인 없이 부르는 유일한 함수 (위 "랜딩 방문자 카운터")
+grant execute on function public.landing_visit()                to anon;
 
 -- account_exists 는 **일부러 주지 않는다.** 위 함수들이 자기 안에서 부르는 것이고,
 -- 그 호출은 security definer 권한으로 도므로 grant 가 필요 없다. 열어 두면 남의 계정
