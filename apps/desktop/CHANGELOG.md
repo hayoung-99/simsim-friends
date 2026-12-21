@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/hayoung-99/simsim-friends/compare/v0.14.0...v0.15.0) (2026-12-21)
+
+
+### 새로운 것
+
+* **desktop:** show the mac app in the Dock so it can be quit from there ([#19](https://github.com/hayoung-99/simsim-friends/issues/19)) ([2b2d8a2](https://github.com/hayoung-99/simsim-friends/commit/2b2d8a24b3635ac86155b8ff859ac482d2e9e393))
+
 ## [0.14.0](https://github.com/hayoung-99/simsim-friends/compare/v0.13.3...v0.14.0) (2026-12-21)
 
 
