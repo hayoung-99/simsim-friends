@@ -12,11 +12,12 @@
  * (`env.ts`). 그래서 운영 앱을 켜 둔 채로 함께 띄울 수 있다.
  */
 
-import { app as electronApp, BrowserWindow, dialog, powerMonitor } from 'electron'
+import { app as electronApp, BrowserWindow, dialog, Menu, powerMonitor } from 'electron'
 
 import { loadConfig } from './config'
 import { appName, channelOf, userDataPath } from './env'
-import { setLanguage, resolveLanguage } from './i18n'
+import { appMenuTemplate } from './app-menu'
+import { setLanguage, resolveLanguage, t } from './i18n'
 import store from './store'
 import {
   createPetWindow,
@@ -35,7 +36,6 @@ import { createSession } from './session'
 import { createTray } from './tray'
 import { registerIpc } from './ipc'
 import { startUpdates } from './updates'
-import type { Menu } from 'electron'
 import type { PointerControl } from './click-through'
 import type { Session } from './session'
 import type { TrayHandle } from './tray'
@@ -350,6 +350,15 @@ const app = {
     if (stored !== chosen) store.set({ language: chosen })
     setLanguage(chosen)
     app.tray?.refresh()
+    // 맥 메뉴 막대의 종료 글자도 같은 언어로 다시 건다 (`app-menu.ts`)
+    if (process.platform === 'darwin') {
+      const template = appMenuTemplate({
+        appName: t('app.name'),
+        quitLabel: t('app.quit'),
+        quit: () => app.quit(),
+      })
+      Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+    }
   },
 
   /**
@@ -467,9 +476,6 @@ function start() {
   void electronApp.whenReady().then(async () => {
     store.load()
 
-    // 캐릭터가 바탕화면 위젯처럼 느껴지도록 Dock 아이콘은 숨긴다 (트레이로 접근)
-    electronApp.dock?.hide()
-
     app.session = createSession(loadConfig(channel))
 
     // 처음 실행이면 운영체제 언어를 보고 한 번 정한다
@@ -519,7 +525,10 @@ function start() {
     // 흘려보내도 잃는 것은 없다 — 준비가 끝나면 위 `whenReady` 가 캐릭터 창과
     // (팀이 없을 때는) 팀 창까지 알아서 세운다.
     if (!electronApp.isReady()) return
-    if (BrowserWindow.getAllWindows().length === 0) app.openTeamWindow()
+    // Dock 아이콘을 눌렀다는 뜻이니 방 목록을 앞에 꺼낸다. "열린 창이 하나도 없을 때만" 으로
+    // 거르면 안 된다 — 바탕화면의 캐릭터도 창이라, 캐릭터가 떠 있는 한 눌러도 아무 일이
+    // 없는 아이콘이 된다. 이미 열려 있으면 앞으로 데려오기만 한다 (두 번째 실행과 같다).
+    app.openTeamWindow()
   })
 
   electronApp.on('before-quit', () => app.shutdown())

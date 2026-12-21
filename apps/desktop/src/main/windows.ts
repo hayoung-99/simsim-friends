@@ -72,6 +72,19 @@ function isOnScreen(position: PetSettings['position'], size: Size): boolean {
 }
 
 /**
+ * 전체 화면 앱 위에도 뜨는 창 (맥).
+ *
+ * macOS 10.14 부터 **Dock 에 보이는 앱의 보통 창은 남의 전체 화면 위에 뜰 수 없다.**
+ * Electron 의 `visibleOnFullScreen` 은 그 벽을 앱을 통째로 Dock 에서 빼는 것(UIElement 로
+ * 바꾸기)으로 넘는데, 그러면 실행 중 점도 Dock 우클릭의 종료도 사라진다. 그래서 앱이 아니라
+ * **창의 종류를 패널로** 바꿔 넘고, 앱을 바꾸는 일은 `skipTransformProcessType` 으로 막는다.
+ * 패널은 눌러도 앱을 앞으로 데려오지 않아서, 캐릭터를 누를 때 메뉴 막대가 바뀌지도 않는다.
+ * Windows·Linux 에는 이 종류가 없으므로 맥에서만 준다.
+ */
+const FLOATING_WINDOW: { type?: string } = process.platform === 'darwin' ? { type: 'panel' } : {}
+const FLOAT_ON_ALL_SPACES = { visibleOnFullScreen: true, skipTransformProcessType: true }
+
+/**
  * 팀 하나의 캐릭터 창.
  * 렌더러·preload 는 `--team-id=` 인자로 자기가 어느 팀 것인지 알게 된다.
  */
@@ -83,6 +96,7 @@ function createPetWindow({ teamId, index = 0 }: { teamId: string; index?: number
   const window = new BrowserWindow({
     ...size,
     ...position,
+    ...FLOATING_WINDOW,
     frame: false,
     transparent: true,
     hasShadow: false,
@@ -113,7 +127,7 @@ function createPetWindow({ teamId, index = 0 }: { teamId: string; index?: number
 
   // 전체화면 앱 위에서도 보이고, 데스크탑을 전환해도 따라다닌다
   window.setAlwaysOnTop(true, 'screen-saver')
-  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  window.setVisibleOnAllWorkspaces(true, FLOAT_ON_ALL_SPACES)
 
   // 기본은 클릭 통과. 커서가 캐릭터 위에 올라오면 렌더러가 알려준다.
   // forward: true 라야 통과 상태에서도 mousemove 를 계속 받을 수 있다.
@@ -140,6 +154,7 @@ function resizePetWindow(window: BrowserWindow, scale: number): { x: number; y: 
 function createSizeWindow() {
   const window = new BrowserWindow({
     ...SIZE_PANEL,
+    ...FLOATING_WINDOW,
     frame: false,
     transparent: true,
     hasShadow: false,
@@ -158,7 +173,7 @@ function createSizeWindow() {
   })
 
   window.setAlwaysOnTop(true, 'screen-saver')
-  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  window.setVisibleOnAllWorkspaces(true, FLOAT_ON_ALL_SPACES)
   void window.loadFile(rendererPage('size', 'index.html'))
   return window
 }
