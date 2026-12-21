@@ -24,7 +24,7 @@ import { createTranslator } from '@simsim-friends/shared/i18n'
 import { createCritter, scaleToStandardHeight } from '../pet/critter'
 import { createAnimator } from '../pet/animations'
 import { createNotes } from '../pet/notes'
-import { createHeartBubble } from '../pet/heart-bubble'
+import { createHeartBubble } from '../pet/toy-bubble'
 import { createStage, PET_CAMERA } from '../pet/scene'
 import {
   BLEND_SECONDS,

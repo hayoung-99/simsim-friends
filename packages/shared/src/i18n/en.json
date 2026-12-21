@@ -164,6 +164,8 @@
   "signal.heart.hint": "Sways shyly and blushes",
   "signal.sulk": "Sulk",
   "signal.sulk.hint": "Flops down and flails",
+  "signal.angry": "Fume",
+  "signal.angry.hint": "Turns red and trembles",
   "character.cat": "Shy Cat",
   "character.dog": "Crazy Dog",
   "character.panda": "Cozy Panda",

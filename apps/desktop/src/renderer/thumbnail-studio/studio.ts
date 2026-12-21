@@ -12,7 +12,7 @@
 
 import * as THREE from 'three'
 import { CHARACTERS } from '@simsim-friends/shared/characters'
-import { loadMascot, disposeMascot, scaleMascot } from '../pet/mascot'
+import { loadMascot, disposeMascot, scaleMascot, isRageMesh } from '../pet/mascot'
 import { addLighting } from '../pet/scene'
 
 /** 화면에 걸리는 크기(가장 큰 것이 캐릭터 고르기의 52×58)보다 넉넉히, 배율 2 로 뜬다 */
@@ -56,6 +56,10 @@ async function renderCharacterThumbnails(): Promise<Record<string, string>> {
       mixer.clipAction(idle).play()
       mixer.update(0)
     }
+    // 버럭의 붉은 겹은 접혀 있어도 머리 둘레에 몇 픽셀 비칠 수 있어, 캐릭터 창처럼 아예 끈다
+    mascot.model.traverse((object) => {
+      if (isRageMesh(object)) object.visible = false
+    })
     stand.scale.setScalar(scaleMascot(mascot))
     stand.add(mascot.root)
     renderer.render(scene, camera)
