@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/hayoung-99/simsim-friends/compare/v0.13.3...v0.14.0) (2026-12-21)
+
+
+### 새로운 것
+
+* **desktop:** add a sixth signal, "fume", with an anger bubble ([#16](https://github.com/hayoung-99/simsim-friends/issues/16)) ([f15cc35](https://github.com/hayoung-99/simsim-friends/commit/f15cc35d02efaf7be1571d1f4f35b7eddf4475c5))
+
 ## [0.13.3](https://github.com/hayoung-99/simsim-friends/compare/v0.13.2...v0.13.3) (2026-12-17)
 
 
