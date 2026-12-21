@@ -1,13 +1,16 @@
 /**
- * 수줍어할 때 머리 위에 뜨는 **하트가 든 말풍선**.
+ * 받는 쪽 캐릭터 곁에 잠깐 떴다 사라지는 **기호가 든 말풍선**.
+ * 수줍음(하트)과 버럭(💢) 이 쓴다.
  *
  * 글자를 띄우는 `bubble.ts` 와는 다른 것이다. 저쪽은 화면 위에 얹은 평면(DOM)이고
  * *내가* 캐릭터를 누를 때 *내* 화면에 뜨는 "콕콕!" 이다. 이것은 **받는 쪽** 연출이라
  * 캐릭터와 **같은 세상에** 있어야 붙어 보인다 — 그래서 3D 이고, 캐릭터와 같은
  * 장난감 질감이며, 캐릭터가 담긴 그룹에 붙어 크기 조절을 그대로 따라간다.
  *
- * **말풍선 안에 무엇을 넣을지 고르는 틀은 만들지 않는다.** 지금 필요한 것은 하트
- * 하나뿐이고, 쓰지도 않을 자리를 미리 파 두면 그게 곧 잘못된 모양으로 굳는다.
+ * 판·질감·나타났다 사라지는 규칙은 하나이고 **안에 든 기호만 갈아 끼운다.** 하트 하나뿐일
+ * 때는 이 틀을 만들지 않았는데, 둘째(💢)가 생기면서 판을 두 벌로 베끼는 대신 나눴다 —
+ * 판 모양을 고칠 때 한 곳만 고치면 된다. 잠잘 때의 Z 말풍선(`sleep-bubble.ts`)은 상태라
+ * 계속 떠 있는 것이어서 따로 둔다.
  *
  * 나타났다 사라지는 규칙은 `greet.ts`·`puff.ts` 와 같다. 다만 이것은 한 번에 하나만
  * 뜨므로 여럿을 들고 있지 않고 하나를 켰다 껐다 한다.
@@ -20,16 +23,29 @@ const PLATE_COLOR = 0xfffaf2
 /** 하트의 붉은 분홍. 볼에 번지는 붉음(`critter.ts` 의 `BLUSH_COLOR`)과 같은 계열이다. */
 const HEART_COLOR = 0xf4667f
 
-/** 말풍선이 떠 있는 시간(초). 수줍음(1.7초)보다 먼저 사라지지 않아야 한다. */
+/** 💢 의 빨강. 볼 붉힘의 다홍보다 짙다 — 수줍음과 짜증은 다른 감정이라 색도 가른다 */
+const ANGER_COLOR = 0xe5392c
+
+/** 말풍선이 떠 있는 시간(초). 동작(1.7초)이 끝나기 전에 사라져야 한다. */
 const LIFE = 1.34
 /**
- * 팔이 올라오기 시작한 뒤에 뜬다(초).
+ * 하트는 팔이 올라오기 시작한 뒤에 뜬다(초).
  *
  * `SHY_UNIT` 은 0.22초에 팔이 모이기 시작해 0.44초에 배 앞에서 만난다. 그 사이에
  * 떠야 **팔을 모은 것 때문에 말풍선이 생긴 것**으로 읽힌다. 처음부터 띄우면 둘이
  * 따로 노는 두 가지 일이 된다.
  */
-const DELAY = 0.3
+const HEART_DELAY = 0.3
+/**
+ * 💢 는 붉음이 턱에서 눈 아래까지 차오르는 동안 뜬다(초).
+ *
+ * glb 의 `angry` 는 0.13초에 턱이 붉어지기 시작해 0.65초 무렵 이마까지 찬다. 붉음이 한창
+ * 오를 때 떠야 **얼굴이 달아오른 것과 말풍선이 한 일**로 읽힌다.
+ */
+const ANGER_DELAY = 0.25
+/** 💢 가 불끈거리는 횟수와 세기. 뜬 뒤 짧게 두 번 뛰는 것이 짜증의 박동이다 */
+const ANGER_BEATS = 2
+const ANGER_BEAT_SCALE = 0.18
 
 /**
  * 말풍선이 뜨는 자리 [옆으로, 가운데 높이] (캐릭터 키 기준 비율).
@@ -94,6 +110,52 @@ function buildHeart(size: number) {
 }
 
 /**
+ * 💢 (짜증).
+ *
+ * 네 귀퉁이에 하나씩, **꼭짓점이 한가운데를 향해 꺾인 굵은 획** 넷이다. 획 사이가
+ * 십자로 비어 있어야 💢 로 읽힌다. 획은 가운데가 불룩하고 양 끝이 둥글게 가늘어진다 —
+ * 같은 굵기로 두면 그냥 네모난 괄호처럼 보인다.
+ *
+ * 그림을 따라 그리지 않고 곡선 둘로 획 하나를 정한다. 안쪽 곡선은 한가운데 가까이 꺾이고,
+ * 바깥 곡선은 조금 멀리 꺾여, 둘 사이가 획의 몸통이 된다.
+ */
+function buildAnger(size: number) {
+  const shapes: THREE.Shape[] = []
+  for (let quarter = 0; quarter < 4; quarter += 1) {
+    const angle = (quarter * Math.PI) / 2
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    // 첫째 사분면의 획을 그리고 90° 씩 돌려 넷을 만든다
+    const at = (x: number, y: number): [number, number] => [x * cos - y * sin, x * sin + y * cos]
+    const shape = new THREE.Shape()
+    shape.moveTo(...at(0.12, 0.95))
+    shape.quadraticCurveTo(...at(0.12, 0.12), ...at(0.95, 0.12)) // 안쪽 — 한가운데 가까이 꺾인다
+    shape.quadraticCurveTo(...at(1.08, 0.24), ...at(0.95, 0.36)) // 끝을 둥글게
+    shape.quadraticCurveTo(...at(0.4, 0.4), ...at(0.36, 0.95)) // 바깥 — 불룩한 몸통
+    shape.quadraticCurveTo(...at(0.24, 1.08), ...at(0.12, 0.95))
+    shapes.push(shape)
+  }
+
+  const geometry = new THREE.ExtrudeGeometry(shapes, {
+    depth: 0.24,
+    bevelEnabled: true,
+    bevelThickness: 0.08,
+    bevelSize: 0.06,
+    bevelSegments: 3,
+    curveSegments: 10,
+  })
+  geometry.center()
+  // 획 사이 틈이 ✕ 로 지나가게 45° 돌려 세운다. 획 넷이 같은 모양이라 90° 를 돌리면
+  // 그대로이고, 45° 가 틈의 방향을 바꾸는 유일한 기울기다 (12-21 사용자 요청)
+  geometry.rotateZ(Math.PI / 4)
+  // 위 숫자는 가로세로 2.16 짜리다
+  const scale = size / 2.16
+  geometry.scale(scale, scale, scale)
+
+  return new THREE.Mesh(geometry, toy(ANGER_COLOR))
+}
+
+/**
  * 둥근 판 하나와 아래로 뻗는 꼬리.
  *
  * 만화식 구름(∘∘∘)이 아니라 판이다 — 280px 짜리 창에서 구름은 덩어리로 뭉개져
@@ -126,13 +188,37 @@ function buildPlate(size: number) {
  * 하나면 다섯 종에 모두 맞는다.
  */
 export function createHeartBubble(parent: THREE.Object3D, unit: number) {
+  return createToyBubble(parent, unit, {
+    symbol: buildHeart(unit * PLATE_SIZE * 0.52),
+    delay: HEART_DELAY,
+  })
+}
+
+/** 버럭 — 💢 가 든 말풍선. 하트와 같은 자리에 뜨고, 뜬 뒤 두 번 불끈거린다 */
+export function createAngerBubble(parent: THREE.Object3D, unit: number) {
+  return createToyBubble(parent, unit, {
+    symbol: buildAnger(unit * PLATE_SIZE * 0.5),
+    delay: ANGER_DELAY,
+    beats: ANGER_BEATS,
+  })
+}
+
+/**
+ * 판에 기호 하나를 얹은 말풍선.
+ *
+ * @param beats 다 튀어나온 뒤 기호가 불끈거리는 횟수. 0 이면 가만히 떠 있다
+ */
+function createToyBubble(
+  parent: THREE.Object3D,
+  unit: number,
+  { symbol, delay, beats = 0 }: { symbol: THREE.Mesh; delay: number; beats?: number },
+) {
   const size = unit * PLATE_SIZE
   const group = new THREE.Group()
   group.add(buildPlate(size))
 
-  const heart = buildHeart(size * 0.52)
-  heart.position.z = size * 0.14
-  group.add(heart)
+  symbol.position.z = size * 0.14
+  group.add(symbol)
 
   group.position.set(unit * SPOT[0], unit * SPOT[1], unit * 0.12)
   group.visible = false
@@ -144,7 +230,7 @@ export function createHeartBubble(parent: THREE.Object3D, unit: number) {
   let age: number | null = null
 
   function burst() {
-    age = -DELAY
+    age = -delay
   }
 
   function update(delta: number) {
@@ -167,6 +253,11 @@ export function createHeartBubble(parent: THREE.Object3D, unit: number) {
     const overshoot = pop < 1 ? Math.sin(pop * Math.PI) * 0.12 : 0
     group.scale.setScalar(0.35 + pop * 0.65 + overshoot)
     group.position.y = baseY + Math.sin(t * Math.PI * 3) * unit * 0.012
+    // 불끈거림은 다 튀어나온 뒤부터 흐려지기 전까지 — 그 사이를 박동 수만큼 나눠 뛴다
+    const beat = beats > 0 && t >= 0.16 && t < 0.72 ? (t - 0.16) / 0.56 : null
+    symbol.scale.setScalar(
+      beat === null ? 1 : 1 + Math.max(0, Math.sin(beat * beats * Math.PI * 2)) ** 2 * ANGER_BEAT_SCALE,
+    )
 
     group.traverse((child) => {
       if (isMesh(child)) materialOf(child).opacity = fade
@@ -189,6 +280,8 @@ export function createHeartBubble(parent: THREE.Object3D, unit: number) {
     dispose,
     /** 말풍선 덩어리. 창에 들어오는지 재는 검사가 쓴다 */
     object: group,
+    /** 안에 든 기호. 불끈거림을 재는 검사가 쓴다 */
+    symbol,
     /** 지금 떠 있는지. 절전 판정이 쓴다 */
     get showing() {
       return age !== null

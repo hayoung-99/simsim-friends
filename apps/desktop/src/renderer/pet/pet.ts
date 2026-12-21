@@ -44,7 +44,7 @@ import { createNameplate } from './nameplate'
 import { createNotes } from './notes'
 import { createPuff } from './puff'
 import { createGreet } from './greet'
-import { createHeartBubble } from './heart-bubble'
+import { createAngerBubble, createHeartBubble } from './toy-bubble'
 import { createSleepBubble } from './sleep-bubble'
 import { createTakeoff } from './takeoff'
 import { toSignal } from '@simsim-friends/shared/signals'
@@ -105,6 +105,7 @@ export function startPet({ canvas, bubble: bubbleElement, nameplate: nameplateEl
   let puff: ReturnType<typeof createPuff> | null = null
   let greet: ReturnType<typeof createGreet> | null = null
   let heartBubble: ReturnType<typeof createHeartBubble> | null = null
+  let angerBubble: ReturnType<typeof createAngerBubble> | null = null
   /** 재워 둔 동안 머리 곁에 떠 있는 Z 말풍선 */
   let sleepBubble: ReturnType<typeof createSleepBubble> | null = null
   /**
@@ -163,6 +164,8 @@ export function startPet({ canvas, bubble: bubbleElement, nameplate: nameplateEl
     greet = createGreet(stage.stand, unit)
     heartBubble?.dispose()
     heartBubble = createHeartBubble(stage.stand, unit)
+    angerBubble?.dispose()
+    angerBubble = createAngerBubble(stage.stand, unit)
     sleepBubble?.dispose()
     sleepBubble = createSleepBubble(stage.stand, unit)
     playing = null
@@ -329,6 +332,10 @@ export function startPet({ canvas, bubble: bubbleElement, nameplate: nameplateEl
         // 곁들이는 것이라서다 (음표·먼지·짝대기와 같은 결).
         animator?.shy()
         heartBubble?.burst()
+      } else if (kind === 'angry') {
+        // 버럭도 하트처럼 몸과 말풍선이 함께 말한다 — 눈·붉음·떨림은 glb 가, 💢 는 이쪽이
+        animator?.angry()
+        angerBubble?.burst()
       } else {
         animator?.dance()
         notes?.burst({ count: 6 })
@@ -416,7 +423,8 @@ export function startPet({ canvas, bubble: bubbleElement, nameplate: nameplateEl
         animator?.isHopping ||
         animator?.isWaving ||
         animator?.isShying ||
-        animator?.isSulking,
+        animator?.isSulking ||
+        animator?.isAngry,
     )
   }
 
@@ -428,12 +436,14 @@ export function startPet({ canvas, bubble: bubbleElement, nameplate: nameplateEl
         animator?.isWaving ||
         animator?.isShying ||
         animator?.isSulking ||
+        animator?.isAngry ||
         // 웅크리는 중과 기지개를 켜는 중도 넉넉히 그린다. 이 둘은 재우고 깨운 사람이
         // 눈으로 보고 있는 순간이라, 끊겨 보이면 자는 것보다 먼저 눈에 띈다.
         animator?.isDozing ||
         animator?.isWaking ||
         greet?.count ||
         heartBubble?.showing ||
+        angerBubble?.showing ||
         sleepBubble?.transitioning ||
         notes?.count ||
         puff?.count ||
@@ -471,6 +481,7 @@ export function startPet({ canvas, bubble: bubbleElement, nameplate: nameplateEl
       puff?.update(step)
       greet?.update(step)
       heartBubble?.update(step)
+      angerBubble?.update(step)
       sleepBubble?.update(step)
     }
     stage.render()
@@ -533,6 +544,7 @@ export function startPet({ canvas, bubble: bubbleElement, nameplate: nameplateEl
     document.removeEventListener('visibilitychange', onVisibilityChange)
     notes?.dispose()
     puff?.dispose()
+    angerBubble?.dispose()
     sleepBubble?.dispose()
     if (critter) disposeMascot(critter)
   }

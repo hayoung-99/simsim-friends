@@ -29,6 +29,8 @@ const REACTIONS = {
   twitch: [['poke', 1], ['ear_wiggle', 1], ['clap', 1]],
   // 깨우기 — 몸을 일으켜 앉았다가 기지개를 켜며 일어선다. 없는 모델은 예전처럼 만세
   wake: [['wake', 1], ['cheer', 1]],
+  // 버럭이 없는 옛 모델은 앙탈로 — 보채는 몸짓이 뜻으로 가장 가깝다
+  angry: [['angry', 1], ['sulk', 1]],
 } as const satisfies Record<string, readonly (readonly [string, number])[]>
 
 type Reaction = keyof typeof REACTIONS
@@ -66,6 +68,13 @@ export async function loadMascot(key: string): Promise<Mascot> {
   return { root, model, clips: gltf.animations, height: bounds.max.y - bounds.min.y }
 }
 
+/**
+ * 버럭의 붉은 겹(`*_rage*`)인가. 버럭이 아닐 때는 뼈로 머리 속에 접어 둔 것이라 그리지 않는다
+ * — 캐릭터 창(`createMascotAnimator`)도 썸네일도 같은 규칙을 쓴다.
+ */
+export const isRageMesh = (object: THREE.Object3D) =>
+  (object as THREE.Mesh).isMesh === true && object.name.includes('_rage')
+
 export const scaleMascot = (mascot: { height: number }) => STANDARD_HEIGHT / mascot.height
 
 /** 텍스처까지 GPU 에서 되돌린다. glb 의 텍스처는 장마다 몇 MB 라 남기면 금방 쌓인다 */
@@ -92,6 +101,31 @@ export function createMascotAnimator(mascot: Mascot) {
   idle.play()
 
   let current: { name: Reaction; action: THREE.AnimationAction } | null = null
+
+  /*
+   * 버럭의 붉은 겹(`*_rage*`)은 다른 동작에서 뼈로 머리 속에 접어 넣어 둔 것이라, 그대로 두면
+   * 보이지 않아도 GPU 가 내내 그린다 — 몸 정점의 절반 남짓을 그림자까지 두 번 더 그리는 셈이다.
+   * 이 앱은 하루 종일 떠 있으므로 **버럭 클립이 화면에 섞여 있는 동안에만** 켠다.
+   */
+  const rageMeshes: THREE.Object3D[] = []
+  mascot.model.traverse((object) => {
+    if (isRageMesh(object)) {
+      object.castShadow = false
+      object.visible = false
+      rageMeshes.push(object)
+    }
+  })
+  const angryClip = byName.get('angry')
+  let rageShown = false
+  /** 크로스페이드로 빠져나가는 동안에도 붉음이 남아 있으므로 섞이는 무게로 가른다 */
+  function syncRage() {
+    if (!angryClip || rageMeshes.length === 0) return
+    const action = mixer.existingAction(angryClip)
+    const shown = !!action && action.isScheduled() && action.getEffectiveWeight() > 0
+    if (shown === rageShown) return
+    rageShown = shown
+    for (const mesh of rageMeshes) mesh.visible = shown
+  }
   let sleeping = false
   /*
    * 재우기는 두 클립이다 — 옆으로 엎드리는 `doze` 를 한 번 틀고, 끝나면 그 자세로 숨쉬는
@@ -151,6 +185,10 @@ export function createMascotAnimator(mascot: Mascot) {
     wave: () => play('wave'),
     shy: () => play('shy'),
     sulk: () => play('sulk'),
+    angry: () => {
+      play('angry')
+      syncRage()
+    },
     /** 내가 누른 움찔은 다른 반응 위에 겹치지 않는다 — 이미 무언가 하고 있으면 건너뛴다 */
     twitch: () => {
       if (!current) play('twitch')
@@ -189,7 +227,10 @@ export function createMascotAnimator(mascot: Mascot) {
       backToIdle()
       setSleeping(false)
     },
-    update: (delta: number) => mixer.update(delta),
+    update: (delta: number) => {
+      mixer.update(delta)
+      syncRage()
+    },
     dispose: () => {
       mixer.stopAllAction()
       mixer.uncacheRoot(mascot.model)
@@ -211,6 +252,9 @@ export function createMascotAnimator(mascot: Mascot) {
     },
     get isSulking() {
       return is('sulk')
+    },
+    get isAngry() {
+      return is('angry')
     },
     get isAsleep() {
       return sleeping

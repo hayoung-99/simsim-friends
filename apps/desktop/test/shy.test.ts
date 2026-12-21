@@ -21,7 +21,7 @@ import { CHARACTERS } from '@simsim-friends/shared/characters'
 import { createCritter, scaleToStandardHeight } from '../src/renderer/pet/critter'
 import { PET_CAMERA } from '../src/renderer/pet/scene'
 import { createAnimator, sampleShy, SHY_DURATION, SHY_UNIT } from '../src/renderer/pet/animations'
-import { createHeartBubble } from '../src/renderer/pet/heart-bubble'
+import { createHeartBubble } from '../src/renderer/pet/toy-bubble'
 import { PET_BASE_SIZE } from '../src/main/pet-size'
 
 /** 캐릭터를 세우고 애니메이터를 붙인 판. 실제 창과 같은 구도다. */
