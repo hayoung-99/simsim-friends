@@ -608,6 +608,7 @@ function createFakeNet({
 
     /** 지금 붙어 있는 팀들 (supabase-net 과 같은 규약) */
     connectedTeamIds: () => [...rooms.keys()],
+    accountId: () => userId,
 
     async sendTap({ teamId, toMemberId = null, signal = DEFAULT_SIGNAL }) {
       const room = rooms.get(teamId)

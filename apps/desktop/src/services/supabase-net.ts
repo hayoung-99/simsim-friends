@@ -12,7 +12,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { createEmitter } from './emitter'
 import { toFriendlyError } from './errors'
-import { withSessionRecovery } from './session-recovery'
+import { savedSession, withSessionRecovery } from './session-recovery'
 import type { Net, NetConfig, NetEvent, NetEvents } from './net'
 import type { Member, Team } from '@simsim-friends/shared/state'
 import { DEFAULT_SIGNAL } from '@simsim-friends/shared/signals'
@@ -57,6 +57,8 @@ function createSupabaseNet({ url, anonKey, storage }: Required<Pick<NetConfig, '
   const rooms = new Map<string, Room>()
   /** 로그인이 진행 중일 때의 약속. 계정이 여러 개 생기는 것을 막는다. */
   let signingIn: ReturnType<typeof client.auth.signInAnonymously> | null = null
+  /** 마지막으로 서버에 내민 세션의 계정. `accountId()` 가 돌려준다 */
+  let currentAccountId: string | null = null
 
   /**
    * 로그인 화면이 없는 앱이라, 기기마다 익명 계정을 하나 만들어 그것으로 자신을 증명한다.
@@ -69,8 +71,18 @@ function createSupabaseNet({ url, anonKey, storage }: Required<Pick<NetConfig, '
    * 따로 붙잡지 않고 그대로 올려보낸다.
    */
   async function ensureSession() {
-    const { data } = await client.auth.getSession()
-    if (data.session) return data.session
+    let saved
+    try {
+      saved = savedSession(await client.auth.getSession())
+    } catch (error) {
+      // 갱신에 실패했을 뿐 세션은 아직 있다. 여기서 새 계정을 만들면 그 세션을 덮어써
+      // 속한 방을 잃는다 (`savedSession` 참고).
+      throw toFriendlyError(error)
+    }
+    if (saved) {
+      currentAccountId = saved.user.id
+      return saved
+    }
 
     if (!signingIn) {
       signingIn = client.auth.signInAnonymously().finally(() => {
@@ -81,6 +93,7 @@ function createSupabaseNet({ url, anonKey, storage }: Required<Pick<NetConfig, '
     const pending = signingIn
     const { data: created, error } = await pending
     if (error) throw toFriendlyError(error)
+    currentAccountId = created.session?.user.id ?? null
     return created.session
   }
 
@@ -310,6 +323,7 @@ function createSupabaseNet({ url, anonKey, storage }: Required<Pick<NetConfig, '
 
     /** 지금 채널이 열려 있는 팀들. 다시 붙여야 할 팀을 가려내는 데 쓴다. */
     connectedTeamIds: () => [...rooms.keys()],
+    accountId: () => currentAccountId,
 
     async sendTap({ teamId, toMemberId = null, signal = DEFAULT_SIGNAL }) {
       const room = requireRoom(teamId)

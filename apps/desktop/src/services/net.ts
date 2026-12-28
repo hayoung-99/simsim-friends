@@ -116,6 +116,13 @@ export interface Net {
   disconnect(teamId?: string): Promise<void>
   connectedTeamIds(): string[]
 
+  /**
+   * 지금 서버에 나를 증명하고 있는 익명 계정의 id. 아직 서버에 한 번도 닿지 않았으면
+   * null 이다. 세션은 이것을 기억해 두었다가, 방이 목록에서 사라졌을 때 **방장이 나를
+   * 내보낸 것인지, 내가 신원을 잃은 것인지** 가른다 (`main/session.ts` 의 `applyTeams`).
+   */
+  accountId(): string | null
+
   /** toMemberId 가 없거나 null 이면 그 팀 전원에게 */
   sendTap(payload: {
     teamId: string

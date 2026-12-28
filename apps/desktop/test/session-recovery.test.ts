@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { withSessionRecovery, SESSION_EXPIRED } from '../src/services/session-recovery'
+import { savedSession, withSessionRecovery, SESSION_EXPIRED } from '../src/services/session-recovery'
 
 /*
  * 이 회복이 지켜야 하는 것은 세 가지다 — 멀쩡할 때는 아무 일도 하지 않을 것,
@@ -79,5 +79,25 @@ describe('withSessionRecovery', () => {
 
     await expect(withSessionRecovery(throwing, async () => {})).rejects.toBe('OFFLINE')
     expect(count()).toBe(1)
+  })
+})
+
+/*
+ * 새 익명 계정은 **세션이 정말 없을 때만** 만든다. 갱신이 잠깐 실패한 것을 "없다" 로
+ * 읽으면 저장소의 옛 세션을 덮어써, 속해 있던 방을 통째로 잃는다 (2026-12).
+ */
+describe('savedSession', () => {
+  it('세션이 있으면 그것을 이어 쓴다', () => {
+    const session = { user: { id: 'a' } }
+    expect(savedSession({ data: { session }, error: null })).toBe(session)
+  })
+
+  it('세션도 오류도 없으면 null — 이때만 새 계정을 만든다', () => {
+    expect(savedSession({ data: { session: null }, error: null })).toBeNull()
+  })
+
+  it('갱신에 실패해 세션을 못 꺼냈으면 새 계정으로 넘어가지 않고 오류를 던진다', () => {
+    const failed = new Error('fetch failed')
+    expect(() => savedSession({ data: { session: null }, error: failed })).toThrow(failed)
   })
 })

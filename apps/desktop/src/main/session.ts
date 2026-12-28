@@ -360,22 +360,40 @@ function createSession({
   async function applyTeams(list: NetMembership[]) {
     const next = new Map(list.map((entry): [string, NetMembership] => [entry.team.id, entry]))
 
+    // 이 목록을 받아 온 계정이 지난번과 같은지 본다. 기억해 둔 계정이 없으면(옛 저장
+    // 파일 · 처음 켬) 같은 것으로 친다 — 예전과 똑같이 판단할 뿐 더 나빠지지 않는다.
+    const account = requireNet().accountId()
+    const previousAccount = store.get('accountId')
+    const sameAccount = !previousAccount || !account || previousAccount === account
+
     // 서버에서 사라진 팀은 연결을 끊는다.
     //
-    // 여기서 사라졌다는 것은 곧 방장이 나를 내보냈다는 뜻이다 — 내가 스스로 나가는
+    // **같은 계정에서** 사라졌다면 방장이 나를 내보냈다는 뜻이다 — 내가 스스로 나가는
     // 길(`leaveTeam()`)은 이 함수를 거치지 않고 곧바로 지우기 때문에, 여기서 사라진
     // 팀은 언제나 남이 지운 것이다. 혼자 있던 방은 내가 나가야만 사라지므로 안전한
     // 구분이다 (기획서 "방장과 강퇴" 의 "만드는 쪽에게").
+    //
+    // **계정이 바뀌어** 사라졌다면 아무도 나를 내보내지 않았다. 내가 신원을 잃은 것이라
+    // (기획서 "참여" — 세션을 잃으면 소속도 잃는다) 방은 정리하되 강퇴로 알리지 않는다.
+    // 예전에는 이것도 강퇴로 읽어, 방장 본인에게 "방장이 나를 내보냈어요" 가 떴다.
     for (const id of memberships.keys()) {
       if (next.has(id)) continue
       const removed = memberships.get(id)!
       await requireNet().disconnect(id)
       forget(id)
+      if (!sameAccount) continue
       addNotification(id, removed.team.name)
       emitter.emit('kicked', { teamId: id, teamName: removed.team.name })
     }
     memberships = next
+    rememberAccount()
     commit()
+  }
+
+  /** 지금 소속을 받아 온 계정을 적어 둔다 (`applyTeams` 가 다음번에 견준다) */
+  function rememberAccount() {
+    const account = net?.accountId() ?? null
+    if (account && account !== store.get('accountId')) store.set({ accountId: account })
   }
 
   /**
@@ -504,6 +522,7 @@ function createSession({
   async function enterTeam(entry: NetMembership) {
     memberships.set(entry.team.id, entry)
     store.set({ nickname: entry.member.nickname })
+    rememberAccount()
     commit()
 
     await requireNet().connect(entry.team, entry.member)
