@@ -96,6 +96,15 @@ export interface StoredState {
    * 받은 모양 그대로 적는다 — `at` 은 ISO 문자열이다.
    */
   serverNotifications: NetEvent[]
+  /**
+   * `memberships` 를 받아 온 계정의 id (`net.accountId()`). 옛 저장 파일에는 없다.
+   *
+   * 방이 목록에서 사라졌을 때 **누가 사라지게 했는지** 가르려고 둔다. 같은 계정에서
+   * 사라졌으면 방장이 나를 내보낸 것이고, 계정이 바뀌어 사라졌으면 내가 신원을 잃은
+   * 것이다. 예전에는 둘을 구분하지 못해, 신원을 잃은 사람에게 "방장이 나를 내보냈어요"
+   * 라고 알렸다 (2026-12, 방장 본인에게).
+   */
+  accountId: string | null
 }
 
 const DEFAULTS: StoredState = {
@@ -108,6 +117,7 @@ const DEFAULTS: StoredState = {
   lastUpdateCheck: null,
   notifications: [],
   notificationsSeenAt: null,
+  accountId: null,
   serverNotifications: [],
 }
 

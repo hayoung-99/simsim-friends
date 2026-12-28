@@ -28,6 +28,7 @@ function memoryStore(): Store & { peek: () => StoredState } {
     notifications: [],
     notificationsSeenAt: null,
     serverNotifications: [],
+    accountId: null,
   }
 
   const pet = (teamId: string): PetSettings => ({ ...DEFAULT_PET, ...state.pets[teamId] })
@@ -755,6 +756,47 @@ describe('세션 — 방장과 강퇴', () => {
 
     expect(kicked).toEqual([{ teamId, teamName: '디자인팀' }])
     expect(guest.session.snapshot().memberships).toEqual([])
+  })
+
+  it('신원을 잃어 방이 사라진 것은 강퇴로 알리지 않는다', async () => {
+    // 맥이 잠든 사이 새 익명 계정이 만들어진 상황을 흉내 낸다 — 저장소(캐시된 소속)는
+    // 그대로인데 서버에 내미는 계정만 바뀌었다. 방장 본인에게 "방장이 나를 내보냈어요"
+    // 가 떴던 일(2026-12)이 다시 나지 않아야 한다.
+    const server = createFakeServer()
+    const before = makeSession({ server, userId: 'user-old' })
+    await before.session.createTeam({ name: '디자인팀', nickname: '나영' })
+    expect(before.store.peek().accountId).toBe('user-old')
+
+    const net = createFakeNet({ server, userId: 'user-new' })
+    const after = createSession({ url: 'x', anonKey: 'y', store: before.store, net })
+    const kicked: unknown[] = []
+    after.on('kicked', (payload) => kicked.push(payload))
+    await after.recover()
+
+    expect(kicked).toEqual([])
+    expect(after.snapshot().notifications).toEqual([])
+    expect(after.snapshot().memberships).toEqual([])
+    expect(before.store.peek().accountId).toBe('user-new')
+  })
+
+  it('계정을 기억해 둔 뒤에도 같은 계정이면 강퇴는 그대로 알린다', async () => {
+    const server = createFakeServer()
+    const host = makeSession({ server, userId: 'user-host' })
+    const guest = makeSession({ server, userId: 'user-guest' })
+    const created = await host.session.createTeam({ name: '디자인팀', nickname: '나영' })
+    const joined = await guest.session.joinTeam({
+      inviteCode: created.memberships[0].team.inviteCode,
+      nickname: '민수',
+    })
+    await guest.session.recover()
+    expect(guest.store.peek().accountId).toBe('user-guest')
+
+    const kicked: unknown[] = []
+    guest.session.on('kicked', (payload) => kicked.push(payload))
+    await host.session.kickMember(created.memberships[0].team.id, joined.memberships[0].member.id)
+    await guest.session.recover()
+
+    expect(kicked).toHaveLength(1)
   })
 
   it('내가 직접 나간 것은 강퇴로 잘못 알리지 않는다', async () => {

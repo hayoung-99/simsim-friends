@@ -36,3 +36,28 @@ export async function withSessionRecovery<T>(
     return await call()
   }
 }
+
+/**
+ * `auth.getSession()` 의 답에서 **이어 쓸 세션**을 꺼낸다. 없으면 null.
+ *
+ * null 이 돌아올 때만 새 익명 계정을 만들어도 된다. **세션이 없다는 답과 세션을 못
+ * 꺼냈다는 답은 다르다** — 토큰이 만료된 채로 갱신이 실패하면 supabase-js 는
+ * `{ session: null, error }` 를 돌려준다. 그 오류가 일시적인 것(인터넷이 아직 안
+ * 붙음)이면 세션은 저장소에 그대로 있고, 다음에 다시 갱신하면 살아난다. 그걸 "없다"
+ * 로 읽고 새 계정을 만들면 **저장소의 옛 세션을 덮어써서 속해 있던 방을 전부 잃는다.**
+ *
+ * 실제로 그렇게 잃은 적이 있다 (2026-12). 맥이 며칠 잠들어 있는 동안 2초씩 깨어나는
+ * 틈(DarkWake)에 갱신이 실패했고, 곧이어 새 계정이 만들어져 방장이던 방에서 빠졌다.
+ *
+ * 그래서 오류가 있으면 그대로 던진다. 부르는 쪽(`main/session.ts`)이 다시 붙어 보기를
+ * 예약한다. 세션이 **정말로** 죽은 경우(갱신 토큰이 서버에서 무효)는 supabase-js 가
+ * 저장소를 스스로 비우므로, 다음 번에는 오류 없이 null 이 와서 새 계정으로 넘어간다.
+ */
+export function savedSession<S>(lookup: {
+  data: { session: S | null }
+  error: unknown
+}): S | null {
+  if (lookup.data.session) return lookup.data.session
+  if (lookup.error) throw lookup.error
+  return null
+}
